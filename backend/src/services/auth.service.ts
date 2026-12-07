@@ -1,137 +1,39 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import config from '../config/environment';
+
+export type AuthProvider = 'email' | 'google';
 
 export interface UserRecord {
   id: string;
   name: string;
-  mobile: string;
-  email?: string;
-  password?: string;
+  email: string;
+  mobile?: string;
+  passwordHash?: string;
+  authProvider: AuthProvider;
+  googleId?: string;
+  avatarUrl?: string;
   role?: string;
   language?: string;
   isVerified: boolean;
   createdAt: string;
 }
 
-interface OtpRecord {
-  code: string;
+export type PublicUserRecord = Omit<UserRecord, 'passwordHash'>;
+
+interface GoogleHandoffRecord {
+  userId: string;
+  isNewUser: boolean;
   expiresAt: number;
-  purpose?: string;
 }
 
-// ============================================================
-// DEVELOPMENT IN-MEMORY STORAGE
-// ============================================================
-
-const usersStore = new Map<string, UserRecord>();
-const otpStore = new Map<string, OtpRecord>();
-
-// ============================================================
-// 5 DEVELOPMENT DEMO USERS
-// ============================================================
-//
-// These 5 accounts are automatically available in development:
-//
-// 1. Demo Farmer     | Mobile: 9999999999 | Password: Demo@123 | OTP: 111111 | Role: farmer
-// 2. Demo Seller     | Mobile: 8888888888 | Password: Demo@123 | OTP: 222222 | Role: seller
-// 3. Demo Expert     | Mobile: 7777777777 | Password: Demo@123 | OTP: 333333 | Role: expert
-// 4. Demo Student    | Mobile: 6666666666 | Password: Demo@123 | OTP: 444444 | Role: student
-// 5. Demo Government | Mobile: 5555555555 | Password: Demo@123 | OTP: 555555 | Role: government
-//
-// ============================================================
-
-export interface DemoUserConfig extends UserRecord {
-  otp: string;
+interface PasswordResetRecord {
+  userId: string;
+  expiresAt: number;
 }
 
-const DEMO_USERS: DemoUserConfig[] = [
-  {
-    id: 'usr_demo_farmer',
-    name: 'Demo Farmer',
-    mobile: '9999999999',
-    email: 'farmer@raitusevak360.local',
-    password: 'Demo@123',
-    role: 'farmer',
-    language: 'te',
-    isVerified: true,
-    otp: '111111',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_demo_seller',
-    name: 'Demo Seller',
-    mobile: '8888888888',
-    email: 'seller@raitusevak360.local',
-    password: 'Demo@123',
-    role: 'seller',
-    language: 'en',
-    isVerified: true,
-    otp: '222222',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_demo_expert',
-    name: 'Demo Expert',
-    mobile: '7777777777',
-    email: 'expert@raitusevak360.local',
-    password: 'Demo@123',
-    role: 'expert',
-    language: 'hi',
-    isVerified: true,
-    otp: '333333',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_demo_student',
-    name: 'Demo Student',
-    mobile: '6666666666',
-    email: 'student@raitusevak360.local',
-    password: 'Demo@123',
-    role: 'student',
-    language: 'en',
-    isVerified: true,
-    otp: '444444',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_demo_government',
-    name: 'Demo Government',
-    mobile: '5555555555',
-    email: 'govt@raitusevak360.local',
-    password: 'Demo@123',
-    role: 'government',
-    language: 'te',
-    isVerified: true,
-    otp: '555555',
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'usr_demo_new_user',
-    name: 'Demo New User',
-    mobile: '4444444444',
-    email: 'newuser@raitusevak360.local',
-    password: 'Demo@123',
-    role: undefined,
-    language: 'en',
-    isVerified: true,
-    otp: '123456',
-    createdAt: new Date().toISOString(),
-  },
-];
-
-const isDemoAuthEnabled =
-  process.env.DEMO_AUTH_ENABLED !== 'false' && process.env.NODE_ENV !== 'production';
-
-// Seed the 5 demo users if development mode / demo auth is enabled
-if (isDemoAuthEnabled) {
-  for (const demoUser of DEMO_USERS) {
-    usersStore.set(demoUser.mobile, { ...demoUser });
-  }
-}
-
-// ============================================================
-// ALLOWED ROLES
-// ============================================================
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE_REGEX = /^[6-9][0-9]{9}$/;
 
 const ALLOWED_ROLES = [
   'farmer',
@@ -142,27 +44,144 @@ const ALLOWED_ROLES = [
   'govt',
 ];
 
-// Normalize 'govt' -> 'government' for database consistency
 function normalizeRole(role: string): string {
   return role === 'govt' ? 'government' : role;
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
 // ============================================================
-// JWT HELPER
+// PASSWORD HASHING (scrypt + per-user random salt)
 // ============================================================
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash?: string): boolean {
+  if (!storedHash || !storedHash.includes(':')) {
+    return false;
+  }
+  const [salt, keyHex] = storedHash.split(':');
+  if (!salt || !keyHex) {
+    return false;
+  }
+  const derivedBuffer = crypto.scryptSync(password, salt, 64);
+  const storedBuffer = Buffer.from(keyHex, 'hex');
+  if (derivedBuffer.length !== storedBuffer.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(derivedBuffer, storedBuffer);
+}
+
+function sanitizeUser(user: UserRecord): PublicUserRecord {
+  const publicUser: PublicUserRecord = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    mobile: user.mobile,
+    authProvider: user.authProvider,
+    googleId: user.googleId,
+    avatarUrl: user.avatarUrl,
+    role: user.role,
+    language: user.language,
+    isVerified: user.isVerified,
+    createdAt: user.createdAt,
+  };
+  return publicUser;
+}
 
 function generateToken(user: UserRecord): string {
   return jwt.sign(
     {
       id: user.id,
+      email: user.email,
       mobile: user.mobile,
       role: user.role,
     },
     config.jwt.secret,
     {
-      expiresIn: '7d',
+      expiresIn: config.jwt.expiresIn as jwt.SignOptions['expiresIn'],
     }
   );
+}
+
+// ============================================================
+// DEVELOPMENT IN-MEMORY STORAGE (Replace with MongoDB models)
+// ============================================================
+
+const usersStore = new Map<string, UserRecord>();
+const googleHandoffStore = new Map<string, GoogleHandoffRecord>();
+const passwordResetStore = new Map<string, PasswordResetRecord>();
+
+function findUserByEmailSync(email: string): UserRecord | undefined {
+  const target = normalizeEmail(email);
+  for (const user of usersStore.values()) {
+    if (normalizeEmail(user.email) === target) {
+      return user;
+    }
+  }
+  return undefined;
+}
+
+function findUserByMobileSync(mobile: string): UserRecord | undefined {
+  const target = mobile.trim();
+  for (const user of usersStore.values()) {
+    if (user.mobile === target) {
+      return user;
+    }
+  }
+  return undefined;
+}
+
+function findUserByGoogleIdSync(googleId: string): UserRecord | undefined {
+  for (const user of usersStore.values()) {
+    if (user.googleId === googleId) {
+      return user;
+    }
+  }
+  return undefined;
+}
+
+function findOrCreateGoogleUser(profile: {
+  googleId: string;
+  email: string;
+  name: string;
+  avatarUrl?: string;
+}): { user: UserRecord; isNewUser: boolean } {
+  const cleanEmail = normalizeEmail(profile.email);
+  const existing = findUserByGoogleIdSync(profile.googleId) || findUserByEmailSync(cleanEmail);
+
+  if (existing) {
+    existing.googleId = profile.googleId;
+    existing.avatarUrl = profile.avatarUrl || existing.avatarUrl;
+    existing.isVerified = true;
+    if (!existing.name && profile.name) {
+      existing.name = profile.name;
+    }
+    usersStore.set(existing.id, existing);
+    return { user: existing, isNewUser: false };
+  }
+
+  const newUser: UserRecord = {
+    id: `usr_${crypto.randomUUID()}`,
+    name: profile.name?.trim() || cleanEmail.split('@')[0],
+    email: cleanEmail,
+    authProvider: 'google',
+    googleId: profile.googleId,
+    avatarUrl: profile.avatarUrl,
+    role: undefined,
+    language: 'en',
+    isVerified: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  usersStore.set(newUser.id, newUser);
+  return { user: newUser, isNewUser: true };
 }
 
 // ============================================================
@@ -170,52 +189,43 @@ function generateToken(user: UserRecord): string {
 // ============================================================
 
 export const authService = {
-  // ==========================================================
-  // REGISTER
-  // ==========================================================
-
   async register(data: {
     name: string;
     mobile: string;
-    email?: string;
-    password?: string;
+    email: string;
+    password: string;
+    confirmPassword?: string;
     role?: string;
   }): Promise<{
-    user: UserRecord;
+    user: PublicUserRecord;
     token: string;
-    requiresOtp: boolean;
   }> {
     const name = data.name?.trim();
     const mobile = data.mobile?.trim();
-    const email = data.email?.trim() || undefined;
-    const password = data.password;
+    const email = data.email ? normalizeEmail(data.email) : '';
+    const password = data.password || '';
+    const confirmPassword = data.confirmPassword;
 
-    // Validation
-    if (!name) {
-      throw new Error('Full name is required.');
+    if (!name || name.length < 2 || name.length > 70) {
+      throw new Error('Full name must be between 2 and 70 characters.');
     }
 
-    if (!mobile) {
-      throw new Error('Mobile number is required.');
+    if (!mobile || !MOBILE_REGEX.test(mobile)) {
+      throw new Error('Enter a valid 10-digit Indian mobile number.');
     }
 
-    if (!/^[0-9]{10}$/.test(mobile)) {
-      throw new Error('Enter a valid 10-digit mobile number.');
-    }
-
-    if (!password) {
-      throw new Error('Password is required.');
-    }
-
-    if (password.length < 6) {
-      throw new Error('Password must contain at least 6 characters.');
-    }
-
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || !EMAIL_REGEX.test(email)) {
       throw new Error('Enter a valid email address.');
     }
 
-    // Role validation (optional on registration, selected on first-time role selection)
+    if (!password || password.length < 6) {
+      throw new Error('Password must contain at least 6 characters.');
+    }
+
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      throw new Error('Passwords do not match.');
+    }
+
     let role: string | undefined = undefined;
     if (data.role) {
       if (!ALLOWED_ROLES.includes(data.role)) {
@@ -224,249 +234,380 @@ export const authService = {
       role = normalizeRole(data.role);
     }
 
-    // Check existing verified user
-    const existing = usersStore.get(mobile);
-    if (existing && existing.isVerified) {
-      throw new Error(
-        'A user with this mobile number is already registered. Please login.'
-      );
+    if (findUserByEmailSync(email)) {
+      throw new Error('An account with this email address already exists. Please sign in.');
     }
 
-    // Create user
-    const userId = `usr_${Date.now()}`;
+    if (findUserByMobileSync(mobile)) {
+      throw new Error('An account with this mobile number already exists. Please sign in.');
+    }
+
     const newUser: UserRecord = {
-      id: userId,
+      id: `usr_${crypto.randomUUID()}`,
       name,
-      mobile,
       email,
-      password,
+      mobile,
+      passwordHash: hashPassword(password),
+      authProvider: 'email',
       role,
       language: 'en',
-      isVerified: false,
+      isVerified: true,
       createdAt: new Date().toISOString(),
     };
 
-    usersStore.set(mobile, newUser);
-
-    // Generate 6-digit registration OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-    otpStore.set(mobile, {
-      code: otpCode,
-      expiresAt: Date.now() + 5 * 60 * 1000,
-      purpose: 'register',
-    });
-
-    console.log(
-      `[AUTH SERVICE] Registration OTP generated for ${mobile}: ${otpCode}`
-    );
+    usersStore.set(newUser.id, newUser);
 
     const token = generateToken(newUser);
-
     return {
-      user: newUser,
+      user: sanitizeUser(newUser),
       token,
-      requiresOtp: true,
     };
   },
 
-  // ==========================================================
-  // LOGIN
-  // ==========================================================
-
   async login(
     mobile: string,
-    password?: string
+    password: string
   ): Promise<{
-    user: UserRecord;
+    user: PublicUserRecord;
     token: string;
   }> {
-    const cleanMobile = mobile?.trim();
+    const cleanMobile = mobile ? mobile.trim() : '';
 
-    if (!cleanMobile) {
-      throw new Error('Mobile number is required.');
-    }
-
-    if (!/^[0-9]{10}$/.test(cleanMobile)) {
-      throw new Error('Enter a valid 10-digit mobile number.');
+    if (!cleanMobile || !MOBILE_REGEX.test(cleanMobile)) {
+      throw new Error('Enter a valid 10-digit Indian mobile number.');
     }
 
     if (!password) {
       throw new Error('Password is required.');
     }
 
-    const user = usersStore.get(cleanMobile);
-
+    const user = findUserByMobileSync(cleanMobile);
     if (!user) {
-      throw new Error('Account not found. Please register first.');
+      throw new Error('Invalid mobile number or password.');
     }
 
-    if (!user.password || user.password !== password) {
-      throw new Error('Incorrect password. Please verify and try again.');
+    if (user.authProvider === 'google' && !user.passwordHash) {
+      throw new Error(
+        'This account uses Google Sign-In. Please continue with Google or reset your password.'
+      );
     }
 
-    if (!user.isVerified) {
-      throw new Error('Your account is not verified. Please verify OTP first.');
+    const isPasswordValid = verifyPassword(password, user.passwordHash);
+    if (!isPasswordValid) {
+      throw new Error('Invalid mobile number or password.');
     }
 
     const token = generateToken(user);
-
-    console.log(`[AUTH SERVICE] Login successful: ${cleanMobile} (${user.role})`);
-
     return {
-      user,
+      user: sanitizeUser(user),
       token,
     };
   },
 
-  // ==========================================================
-  // SEND OTP
-  // ==========================================================
+  isGoogleOAuthConfigured(): boolean {
+    return Boolean(config.google.clientId && config.google.clientSecret);
+  },
 
-  async sendOtp(
-    mobile: string,
-    purpose: string = 'login'
-  ): Promise<{
-    otpSent: boolean;
-    message: string;
-  }> {
-    const cleanMobile = mobile?.trim();
-
-    if (!cleanMobile) {
-      throw new Error('Mobile number is required.');
+  getGoogleAuthUrl(): string {
+    if (!this.isGoogleOAuthConfigured()) {
+      throw new Error(
+        'Google OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
+      );
     }
 
-    if (!/^[0-9]{10}$/.test(cleanMobile)) {
-      throw new Error('Enter a valid 10-digit mobile number.');
-    }
-
-    // Check if this is one of our 5 development demo users
-    const demoUser = DEMO_USERS.find((u) => u.mobile === cleanMobile);
-    const code = demoUser && isDemoAuthEnabled
-      ? demoUser.otp
-      : Math.floor(100000 + Math.random() * 900000).toString();
-
-    const expiresAt = Date.now() + 5 * 60 * 1000;
-
-    otpStore.set(cleanMobile, {
-      code,
-      expiresAt,
-      purpose,
-    });
-
-    console.log(
-      `[AUTH SERVICE] OTP for ${cleanMobile} [Purpose: ${purpose}]: ${code}`
+    const state = jwt.sign(
+      {
+        purpose: 'google_oauth',
+        nonce: crypto.randomBytes(16).toString('hex'),
+      },
+      config.jwt.secret,
+      { expiresIn: '10m' }
     );
 
-    return {
-      otpSent: true,
-      message: `OTP sent successfully to +91 ${cleanMobile}`,
-    };
+    const params = new URLSearchParams({
+      client_id: config.google.clientId,
+      redirect_uri: config.google.callbackUrl,
+      response_type: 'code',
+      scope: 'openid email profile',
+      access_type: 'online',
+      prompt: 'select_account',
+      state,
+    });
+
+    return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
   },
 
-  // ==========================================================
-  // VERIFY OTP
-  // ==========================================================
+  async handleGoogleCallback(
+    code: string,
+    state: string
+  ): Promise<{ handoffCode: string }> {
+    if (!this.isGoogleOAuthConfigured()) {
+      throw new Error('Google OAuth is not configured.');
+    }
 
-  async verifyOtp(
-    mobile: string,
-    otp: string,
-    _purpose?: string
-  ): Promise<{
-    user: UserRecord;
+    if (!code || !state) {
+      throw new Error('Missing Google authorization code or state.');
+    }
+
+    try {
+      const decodedState = jwt.verify(state, config.jwt.secret) as { purpose?: string };
+      if (decodedState.purpose !== 'google_oauth') {
+        throw new Error('Invalid OAuth state.');
+      }
+    } catch {
+      throw new Error('Invalid or expired OAuth state parameter.');
+    }
+
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: config.google.clientId,
+        client_secret: config.google.clientSecret,
+        redirect_uri: config.google.callbackUrl,
+        grant_type: 'authorization_code',
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      throw new Error('Failed to exchange Google authorization code.');
+    }
+
+    const tokenData = (await tokenResponse.json()) as {
+      access_token?: string;
+      id_token?: string;
+    };
+
+    if (!tokenData.access_token) {
+      throw new Error('Google did not return an access token.');
+    }
+
+    const userInfoResponse = await fetch(
+      'https://www.googleapis.com/oauth2/v3/userinfo',
+      {
+        headers: {
+          Authorization: `Bearer ${tokenData.access_token}`,
+        },
+      }
+    );
+
+    if (!userInfoResponse.ok) {
+      throw new Error('Failed to retrieve Google user profile.');
+    }
+
+    const profile = (await userInfoResponse.json()) as {
+      sub?: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+      picture?: string;
+    };
+
+    if (!profile.sub || !profile.email) {
+      throw new Error('Google profile is missing required email or user ID.');
+    }
+
+    if (profile.email_verified === false) {
+      throw new Error('Google account email is not verified.');
+    }
+
+    const { user, isNewUser } = findOrCreateGoogleUser({
+      googleId: profile.sub,
+      email: profile.email,
+      name: profile.name || profile.email.split('@')[0],
+      avatarUrl: profile.picture,
+    });
+
+    const handoffCode = crypto.randomBytes(24).toString('hex');
+    googleHandoffStore.set(handoffCode, {
+      userId: user.id,
+      isNewUser,
+      expiresAt: Date.now() + 2 * 60 * 1000,
+    });
+
+    return { handoffCode };
+  },
+
+  async authenticateGoogleIdToken(idToken: string): Promise<{
+    user: PublicUserRecord;
     token: string;
+    isNewUser: boolean;
   }> {
-    const cleanMobile = mobile?.trim();
-    const cleanOtp = otp?.trim();
-
-    if (!cleanMobile) {
-      throw new Error('Mobile number is required.');
+    if (!this.isGoogleOAuthConfigured()) {
+      throw new Error(
+        'Google OAuth is not configured on the server. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.'
+      );
     }
 
-    if (!cleanOtp) {
-      throw new Error('OTP is required.');
+    if (!idToken) {
+      throw new Error('Google ID token is required.');
     }
 
-    if (!/^[0-9]{6}$/.test(cleanOtp)) {
-      throw new Error('OTP must contain 6 digits.');
+    const verifyRes = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
+    );
+
+    if (!verifyRes.ok) {
+      throw new Error('Invalid Google ID token.');
     }
 
-    // 1. Check fixed demo user OTP (Farmer 111111, Seller 222222, Expert 333333, Student 444444, Govt 555555)
-    let isMatch = false;
-    if (isDemoAuthEnabled) {
-      const demoUser = DEMO_USERS.find((u) => u.mobile === cleanMobile);
-      if (demoUser && cleanOtp === demoUser.otp) {
-        isMatch = true;
-      }
-      // Also allow Figma preview OTP 538123 during dev
-      if (cleanOtp === '538123') {
-        isMatch = true;
-      }
+    const tokenInfo = (await verifyRes.json()) as {
+      aud?: string;
+      sub?: string;
+      email?: string;
+      email_verified?: string;
+      name?: string;
+      picture?: string;
+    };
+
+    if (tokenInfo.aud !== config.google.clientId) {
+      throw new Error('Google ID token audience mismatch.');
     }
 
-    // 2. Check generated OTP in otpStore
-    const record = otpStore.get(cleanMobile);
-    if (!isMatch && record && record.code === cleanOtp) {
-      if (Date.now() > record.expiresAt) {
-        otpStore.delete(cleanMobile);
-        throw new Error('OTP has expired. Please request a new code.');
-      }
-      isMatch = true;
+    if (!tokenInfo.sub || !tokenInfo.email || tokenInfo.email_verified !== 'true') {
+      throw new Error('Google account email is not verified.');
     }
 
-    if (!isMatch) {
-      throw new Error('Invalid OTP. Please check the code and try again.');
-    }
-
-    // Clear OTP after successful use
-    otpStore.delete(cleanMobile);
-
-    // Retrieve or initialize user
-    let user = usersStore.get(cleanMobile);
-
-    if (!user) {
-      user = {
-        id: `usr_${Date.now()}`,
-        name: `User ${cleanMobile.slice(-4)}`,
-        mobile: cleanMobile,
-        role: undefined,
-        language: 'en',
-        isVerified: true,
-        createdAt: new Date().toISOString(),
-      };
-      usersStore.set(cleanMobile, user);
-    } else {
-      user.isVerified = true;
-    }
-
-    const token = generateToken(user);
+    const { user, isNewUser } = findOrCreateGoogleUser({
+      googleId: tokenInfo.sub,
+      email: tokenInfo.email,
+      name: tokenInfo.name || tokenInfo.email.split('@')[0],
+      avatarUrl: tokenInfo.picture,
+    });
 
     return {
-      user,
-      token,
+      user: sanitizeUser(user),
+      token: generateToken(user),
+      isNewUser,
     };
   },
 
-  // ==========================================================
-  // RESEND OTP
-  // ==========================================================
-
-  async resendOtp(
-    mobile: string
-  ): Promise<{
-    otpSent: boolean;
-    message: string;
+  async exchangeGoogleHandoff(handoffCode: string): Promise<{
+    user: PublicUserRecord;
+    token: string;
+    isNewUser: boolean;
   }> {
-    return this.sendOtp(mobile, 'resend');
+    const cleanCode = handoffCode?.trim();
+    if (!cleanCode) {
+      throw new Error('Google authentication code is required.');
+    }
+
+    const record = googleHandoffStore.get(cleanCode);
+    googleHandoffStore.delete(cleanCode);
+
+    if (!record || Date.now() > record.expiresAt) {
+      throw new Error('Google sign-in session expired. Please try again.');
+    }
+
+    const user = usersStore.get(record.userId);
+    if (!user) {
+      throw new Error('User account not found.');
+    }
+
+    return {
+      user: sanitizeUser(user),
+      token: generateToken(user),
+      isNewUser: record.isNewUser,
+    };
   },
 
-  // ==========================================================
-  // UPDATE ROLE
-  // ==========================================================
+  async completeProfile(
+    userId: string,
+    data: { mobile: string; name?: string }
+  ): Promise<{ user: PublicUserRecord; token: string }> {
+    const user = usersStore.get(userId);
+    if (!user) {
+      throw new Error('User not found. Please log in again.');
+    }
+
+    const cleanMobile = data.mobile?.trim();
+    if (!cleanMobile || !MOBILE_REGEX.test(cleanMobile)) {
+      throw new Error('Enter a valid 10-digit Indian mobile number.');
+    }
+
+    const existingWithMobile = findUserByMobileSync(cleanMobile);
+    if (existingWithMobile && existingWithMobile.id !== user.id) {
+      throw new Error('This mobile number is already linked to another account.');
+    }
+
+    user.mobile = cleanMobile;
+    if (data.name && data.name.trim().length >= 2) {
+      user.name = data.name.trim();
+    }
+    usersStore.set(user.id, user);
+
+    return {
+      user: sanitizeUser(user),
+      token: generateToken(user),
+    };
+  },
+
+  async requestPasswordReset(email: string): Promise<{ message: string; devResetToken?: string }> {
+    const cleanEmail = email ? normalizeEmail(email) : '';
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      throw new Error('Enter a valid email address.');
+    }
+
+    const user = findUserByEmailSync(cleanEmail);
+    let devResetToken: string | undefined;
+
+    if (user) {
+      const token = crypto.randomBytes(24).toString('hex');
+      passwordResetStore.set(token, {
+        userId: user.id,
+        expiresAt: Date.now() + 15 * 60 * 1000,
+      });
+
+      if (config.env !== 'production') {
+        devResetToken = token;
+        console.log(
+          `[AUTH SERVICE] Email password reset link for ${cleanEmail}: ${config.frontendUrl}/reset-password?token=${token}`
+        );
+      }
+    }
+
+    return {
+      message:
+        'If an account exists for that email address, password reset instructions have been sent.',
+      ...(devResetToken ? { devResetToken } : {}),
+    };
+  },
+
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    const cleanToken = token?.trim();
+    if (!cleanToken) {
+      throw new Error('Reset token is required.');
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      throw new Error('Password must contain at least 6 characters.');
+    }
+
+    const record = passwordResetStore.get(cleanToken);
+    if (!record || Date.now() > record.expiresAt) {
+      passwordResetStore.delete(cleanToken);
+      throw new Error('Reset link is invalid or has expired.');
+    }
+
+    const user = usersStore.get(record.userId);
+    if (!user) {
+      throw new Error('User account not found.');
+    }
+
+    user.passwordHash = hashPassword(newPassword);
+    usersStore.set(user.id, user);
+    passwordResetStore.delete(cleanToken);
+
+    return {
+      message: 'Password updated successfully. You can now sign in with your email.',
+    };
+  },
 
   async updateRole(
-    userIdOrMobile: string,
+    userIdOrEmail: string,
     rawRole: string
-  ): Promise<{ user: UserRecord; token: string }> {
+  ): Promise<{ user: PublicUserRecord; token: string }> {
     if (!ALLOWED_ROLES.includes(rawRole)) {
       throw new Error(
         'Invalid role. Allowed roles are farmer, seller, expert, student, government.'
@@ -474,11 +615,9 @@ export const authService = {
     }
 
     const role = normalizeRole(rawRole);
-
-    let user = await this.findById(userIdOrMobile);
-    if (!user) {
-      user = await this.findByMobile(userIdOrMobile);
-    }
+    const user =
+      (await this.findRawById(userIdOrEmail)) ||
+      (await this.findRawByEmail(userIdOrEmail));
 
     if (!user) {
       throw new Error('User not found. Please log in again.');
@@ -489,22 +628,18 @@ export const authService = {
     }
 
     user.role = role;
-    usersStore.set(user.mobile, user);
+    usersStore.set(user.id, user);
 
-    console.log(`[AUTH SERVICE] Role updated for ${user.mobile}: ${role}`);
-
-    const token = generateToken(user);
-    return { user, token };
+    return {
+      user: sanitizeUser(user),
+      token: generateToken(user),
+    };
   },
 
-  // ==========================================================
-  // SWITCH ROLE (FARMER <-> SELLER ONLY)
-  // ==========================================================
-
   async switchRole(
-    userIdOrMobile: string,
+    userIdOrEmail: string,
     rawTargetRole: string
-  ): Promise<{ user: UserRecord; token: string }> {
+  ): Promise<{ user: PublicUserRecord; token: string }> {
     if (!rawTargetRole) {
       throw new Error('Target role is required.');
     }
@@ -514,10 +649,9 @@ export const authService = {
       throw new Error('Invalid target role.');
     }
 
-    let user = await this.findById(userIdOrMobile);
-    if (!user) {
-      user = await this.findByMobile(userIdOrMobile);
-    }
+    const user =
+      (await this.findRawById(userIdOrEmail)) ||
+      (await this.findRawByEmail(userIdOrEmail));
 
     if (!user) {
       throw new Error('User not found. Please log in again.');
@@ -539,38 +673,32 @@ export const authService = {
     }
 
     user.role = targetRole;
-    usersStore.set(user.mobile, user);
+    usersStore.set(user.id, user);
 
-    console.log(
-      `[AUTH SERVICE] Role switched successfully for ${user.mobile}: ${currentRole} -> ${targetRole}`
-    );
-
-    const token = generateToken(user);
-    return { user, token };
+    return {
+      user: sanitizeUser(user),
+      token: generateToken(user),
+    };
   },
 
-  // ==========================================================
-  // FIND USER BY MOBILE
-  // ==========================================================
-
-  async findByMobile(mobile: string): Promise<UserRecord | null> {
-    const cleanMobile = mobile?.trim();
-    if (!cleanMobile) return null;
-    return usersStore.get(cleanMobile) || null;
-  },
-
-  // ==========================================================
-  // FIND USER BY ID
-  // ==========================================================
-
-  async findById(id: string): Promise<UserRecord | null> {
+  async findRawById(id: string): Promise<UserRecord | null> {
     if (!id) return null;
-    for (const user of usersStore.values()) {
-      if (user.id === id) {
-        return user;
-      }
-    }
-    return null;
+    return usersStore.get(id) || null;
+  },
+
+  async findRawByEmail(email: string): Promise<UserRecord | null> {
+    if (!email) return null;
+    return findUserByEmailSync(email) || null;
+  },
+
+  async findById(id: string): Promise<PublicUserRecord | null> {
+    const user = await this.findRawById(id);
+    return user ? sanitizeUser(user) : null;
+  },
+
+  async findByEmail(email: string): Promise<PublicUserRecord | null> {
+    const user = await this.findRawByEmail(email);
+    return user ? sanitizeUser(user) : null;
   },
 };
 

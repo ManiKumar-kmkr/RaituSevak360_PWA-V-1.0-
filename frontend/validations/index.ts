@@ -2,6 +2,16 @@ import { z } from 'zod';
 
 export const mobileRegex = /^[6-9]\d{9}$/;
 
+export const loginSchema = z.object({
+  mobile: z
+    .string()
+    .trim()
+    .regex(mobileRegex, { message: 'Enter a valid 10-digit Indian mobile number' }),
+  password: z
+    .string()
+    .min(1, { message: 'Password is required' }),
+});
+
 export const registerSchema = z
   .object({
     name: z
@@ -16,15 +26,14 @@ export const registerSchema = z
     email: z
       .string()
       .trim()
-      .email({ message: 'Enter a valid email address' })
-      .optional()
-      .or(z.literal('')),
+      .min(1, { message: 'Email address is required' })
+      .email({ message: 'Enter a valid email address' }),
     password: z
       .string()
-      .min(6, { message: 'Password must be at least 6 characters' }),
+      .min(6, { message: 'Password must contain at least 6 characters' }),
     confirmPassword: z
       .string()
-      .min(6, { message: 'Confirm password is required' }),
+      .min(1, { message: 'Please confirm your password' }),
     termsAccepted: z
       .boolean()
       .refine((val) => val === true, {
@@ -36,24 +45,37 @@ export const registerSchema = z
     path: ['confirmPassword'],
   });
 
-export const loginSchema = z.object({
+export const completeProfileSchema = z.object({
   mobile: z
     .string()
     .trim()
     .regex(mobileRegex, { message: 'Enter a valid 10-digit Indian mobile number' }),
-  password: z
-    .string()
-    .min(6, { message: 'Password must be at least 6 characters' }),
 });
 
-export const otpSchema = z.object({
-  otp: z
+export const forgotPasswordSchema = z.object({
+  email: z
     .string()
     .trim()
-    .length(6, { message: 'OTP must be exactly 6 digits' })
-    .regex(/^\d{6}$/, { message: 'OTP must contain only digits' }),
+    .min(1, { message: 'Email address is required' })
+    .email({ message: 'Enter a valid email address' }),
 });
 
-export type RegisterFormValues = z.infer<typeof registerSchema>;
+export const resetPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(6, { message: 'Password must contain at least 6 characters' }),
+    confirmPassword: z
+      .string()
+      .min(1, { message: 'Please confirm your password' }),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export type LoginFormValues = z.infer<typeof loginSchema>;
-export type OTPFormValues = z.infer<typeof otpSchema>;
+export type RegisterFormValues = z.infer<typeof registerSchema>;
+export type CompleteProfileValues = z.infer<typeof completeProfileSchema>;
+export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;

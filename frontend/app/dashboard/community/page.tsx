@@ -135,20 +135,6 @@ function CommunityContent() {
         </div>
       )}
 
-      {/* Top Back Navigation to Dashboard */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          onClick={() => {
-            if (typeof window !== "undefined" && window.history.length > 1) {
-              router.back();
-            } else {
-              router.push("/dashboard");
-            }
-          }}
-          label={t("common.backToDashboard") || "Back to Dashboard"}
-        />
-      </div>
-
       {/* Header Banner (Figma: Community / Share, discuss, and learn together) */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex items-center gap-3.5">

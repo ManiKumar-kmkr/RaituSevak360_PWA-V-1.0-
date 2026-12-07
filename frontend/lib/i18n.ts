@@ -2,18 +2,30 @@ import en from '../locales/en.json';
 import te from '../locales/te.json';
 import hi from '../locales/hi.json';
 
-export type SupportedLanguage = 'en' | 'te' | 'hi' | 'ta' | 'kn' | 'mr' | 'bn' | 'gu';
+export type SupportedLanguage = 'en' | 'te' | 'hi';
 
-// Dictionaries map; regional fallbacks to English or Hindi as base
-const dictionaries: Record<string, Record<string, any>> = {
+export interface SupportedLanguageOption {
+  code: SupportedLanguage;
+  name: string;
+  nativeName: string;
+  englishLabel: string;
+}
+
+export const SUPPORTED_LANGUAGES: SupportedLanguageOption[] = [
+  { code: 'en', name: 'English', nativeName: 'English', englishLabel: 'English (EN)' },
+  { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', englishLabel: 'Telugu' },
+  { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', englishLabel: 'Hindi' },
+];
+
+export const isSupportedLanguage = (lang: string | null | undefined): lang is SupportedLanguage => {
+  return lang === 'en' || lang === 'te' || lang === 'hi';
+};
+
+// Dictionaries map strictly supporting English, Telugu, and Hindi
+const dictionaries: Record<SupportedLanguage, Record<string, any>> = {
   en,
   te,
   hi,
-  ta: en,
-  kn: en,
-  mr: hi,
-  bn: en,
-  gu: hi,
 };
 
 export function getTranslation(
@@ -21,7 +33,8 @@ export function getTranslation(
   key: string,
   params?: Record<string, string | number>
 ): string {
-  const selectedDict = dictionaries[lang] || dictionaries.en;
+  const safeLang: SupportedLanguage = isSupportedLanguage(lang) ? lang : 'en';
+  const selectedDict = dictionaries[safeLang] || dictionaries.en;
   const fallbackDict = dictionaries.en;
 
   const resolveKey = (dict: Record<string, any>, path: string): any => {

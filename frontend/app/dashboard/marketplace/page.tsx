@@ -97,10 +97,8 @@ export default function MarketplacePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
-      {/* Top Breadcrumb & Cart Header Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard" label={t("common.backToDashboard") || "Back to Dashboard"} />
-
+      {/* Top Cart Shortcut */}
+      <div className="flex items-center justify-end">
         {/* Header Shopping Cart Pill with Live Count */}
         <Link
           href="/dashboard/marketplace/cart"

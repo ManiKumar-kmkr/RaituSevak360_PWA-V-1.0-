@@ -46,7 +46,7 @@ const AVAILABLE_SKILLS = [
   "Tractor Driving",
 ];
 
-const AVAILABLE_LANGUAGES = ["Telugu", "Hindi", "English"];
+const AVAILABLE_LANGUAGES = ["English", "Telugu", "Hindi"];
 
 export default function RegisterLabourModal({
   isOpen,

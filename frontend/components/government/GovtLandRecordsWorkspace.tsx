@@ -798,16 +798,9 @@ export default function GovtLandRecordsWorkspace() {
       ) : (
         /* ================= LAND RECORDS LIST VIEW ================= */
         <>
-          {/* Header & Main Back Button */}
+          {/* Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <BackButton
-                id="btn-back-to-dashboard"
-                href="/dashboard"
-                label={
-                  t("govtLandRecords.backToDashboard") || "Back to Dashboard"
-                }
-              />
               <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
                 {t("govtLandRecords.title") || "Land Records"}
               </h1>

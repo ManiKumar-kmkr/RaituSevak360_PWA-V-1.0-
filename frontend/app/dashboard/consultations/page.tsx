@@ -141,14 +141,8 @@ function ConsultationsHubContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-24">
-      {/* Top Contextual Navigation — Back to Dashboard */}
-      <div className="flex items-center justify-between min-h-[36px]">
-        <BackButton
-          id="btn-consultations-back-dashboard"
-          href="/dashboard"
-          label={t("common.backToDashboard") || "Back to Dashboard"}
-        />
-
+      {/* Top Contextual Action */}
+      <div className="flex items-center justify-end min-h-[32px]">
         <Link
           href="/dashboard/expert/onboarding"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-[#24833A] hover:underline cursor-pointer"

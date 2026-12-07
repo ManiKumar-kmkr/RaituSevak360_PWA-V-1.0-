@@ -7,7 +7,6 @@ import ConsultationCallScreen from "@/components/expert/ConsultationCallScreen";
 import ConsultationSummaryModal from "@/components/expert/ConsultationSummaryModal";
 import ConsultationCompletedModal from "@/components/expert/ConsultationCompletedModal";
 import { ConsultationSummary, ExpertConsultation } from "@/types/expert";
-import BackButton from "@/components/ui/BackButton";
 
 function ConsultationCallContent() {
   const router = useRouter();

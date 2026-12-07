@@ -136,10 +136,8 @@ export default function ProductDetailPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-20">
-      {/* Top Header Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard/marketplace" label="Back to Marketplace" />
-
+      {/* Top Cart Shortcut */}
+      <div className="flex items-center justify-end">
         <Link
           href="/dashboard/marketplace/cart"
           className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 shadow-2xs transition hover:border-[#24833A] hover:bg-[#E4F0DD] active:scale-95 cursor-pointer"

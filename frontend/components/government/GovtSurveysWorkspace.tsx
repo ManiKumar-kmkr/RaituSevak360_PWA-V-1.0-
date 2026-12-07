@@ -872,14 +872,9 @@ export default function GovtSurveysWorkspace() {
       ) : (
         /* ================= SURVEYS LIST / DASHBOARD VIEW ================= */
         <>
-          {/* Header & Main Back Button */}
+          {/* Header */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <BackButton
-                id="btn-back-to-dashboard"
-                href="/dashboard"
-                label={t("govtSurveys.backToDashboard") || "Back to Dashboard"}
-              />
               <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
                 {t("govtSurveys.title") || "Digital Field Surveys"}
               </h1>

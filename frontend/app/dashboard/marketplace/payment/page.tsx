@@ -102,10 +102,8 @@ export default function PaymentPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
-      {/* Top Header & Breadcrumbs */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard/marketplace/cart" label="Back to Shopping Cart" />
-
+      {/* Top Checkout Badge */}
+      <div className="flex items-center justify-end">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full">
           <Lock size={13} className="text-[#24833A]" />
           <span>Secure Checkout</span>

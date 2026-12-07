@@ -46,7 +46,11 @@ export default function RoleSwitchModal({ isOpen, onClose, onSuccess }: RoleSwit
       const response = await authService.switchRole(targetRole);
       setRole(targetRole);
       if (response && response.data) {
-        useAuthStore.getState().updateUser(response.data);
+        if (response.token) {
+          useAuthStore.getState().setAuth(response.data, response.token);
+        } else {
+          useAuthStore.getState().updateUser(response.data);
+        }
       } else {
         useAuthStore.getState().updateUser({ role: targetRole });
       }

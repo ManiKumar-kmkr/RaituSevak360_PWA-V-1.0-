@@ -54,11 +54,9 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard/marketplace" label="Back to Marketplace" />
-
-        {items.length > 0 && (
+      {/* Top Cart Action */}
+      {items.length > 0 && (
+        <div className="flex items-center justify-end">
           <button
             type="button"
             onClick={clearCart}
@@ -66,8 +64,8 @@ export default function CartPage() {
           >
             Clear Cart
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Cart Title Banner */}
       <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-2xs">

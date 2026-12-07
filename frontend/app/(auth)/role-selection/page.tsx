@@ -99,7 +99,11 @@ export default function RoleSelectionPage() {
       const res = await authService.updateUserRole(selectedRole);
       setRole(selectedRole);
       if (res && res.data) {
-        useAuthStore.getState().updateUser(res.data);
+        if (res.token) {
+          useAuthStore.getState().setAuth(res.data, res.token);
+        } else {
+          useAuthStore.getState().updateUser(res.data);
+        }
       } else {
         useAuthStore.getState().updateUser({ role: selectedRole });
       }

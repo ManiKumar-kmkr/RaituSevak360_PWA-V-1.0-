@@ -97,10 +97,8 @@ export default function MachineryPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
-      {/* Top Breadcrumb Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard" label={t("common.backToDashboard") || "Back to Dashboard"} />
-
+      {/* Top Action Links */}
+      <div className="flex items-center justify-end">
         <div className="flex items-center gap-3">
           <Link
             href="/dashboard/bookings"

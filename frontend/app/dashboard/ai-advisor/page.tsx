@@ -252,14 +252,8 @@ export default function AIAdvisorPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 pb-28 sm:pb-16">
-      {/* 1. TOP BREADCRUMB & BACK LINK */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="btn-back-dashboard"
-          href="/dashboard"
-          label={t("aiAdvisor.backToDashboard")}
-        />
-
+      {/* 1. TOP CONTEXTUAL INFO */}
+      <div className="flex items-center justify-end">
         {/* Current Active Language Pill */}
         <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F6F3] border border-[#DCE7DD] px-3 py-1 text-xs font-bold text-[#17321F]">
           <Globe size={13} className="text-[#24833A]" />

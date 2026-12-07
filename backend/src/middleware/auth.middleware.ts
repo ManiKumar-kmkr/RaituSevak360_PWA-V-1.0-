@@ -4,7 +4,8 @@ import config from '../config/environment';
 
 export interface AuthenticatedUserPayload {
   id: string;
-  mobile: string;
+  email?: string;
+  mobile?: string;
   role?: string;
   iat?: number;
   exp?: number;

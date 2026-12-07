@@ -10,14 +10,6 @@ export default function SoilPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-16">
-      {/* Top Contextual Back Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="btn-soil-back-dashboard"
-          href="/dashboard"
-          label={t("common.backToDashboard") || "Back to Dashboard"}
-        />
-      </div>
       <div className="flex items-center gap-3.5 rounded-3xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A] shadow-xs">
           <TestTube size={26} strokeWidth={2.4} />

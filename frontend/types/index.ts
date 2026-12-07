@@ -1,12 +1,17 @@
 export type UserRole = 'farmer' | 'seller' | 'expert' | 'student' | 'govt' | 'government';
 
+export type AuthProvider = 'email' | 'google';
+
 export interface User {
   id: string;
   name: string;
-  mobile: string;
-  email?: string;
+  email: string;
+  mobile?: string;
+  authProvider?: AuthProvider;
+  avatarUrl?: string;
   role?: UserRole;
   language?: string;
+  isVerified?: boolean;
   createdAt?: string;
 }
 
@@ -27,29 +32,17 @@ export interface RoleOption {
 
 export interface LoginRequest {
   mobile: string;
-  password?: string;
-  otp?: string;
+  password: string;
 }
 
 export interface RegisterRequest {
   name: string;
   mobile: string;
-  email?: string;
-  password?: string;
+  email: string;
+  password: string;
   confirmPassword?: string;
   role?: UserRole;
   termsAccepted: boolean;
-}
-
-export interface OTPRequest {
-  mobile: string;
-  purpose?: 'login' | 'register' | 'verify';
-}
-
-export interface OTPVerifyRequest {
-  mobile: string;
-  otp: string;
-  purpose?: 'login' | 'register' | 'verify';
 }
 
 export interface AuthResponse {
@@ -57,12 +50,13 @@ export interface AuthResponse {
   message: string;
   token?: string;
   user?: User;
-  requiresOtp?: boolean;
+  isNewUser?: boolean;
 }
 
 export interface ApiResponse<T = unknown> {
   success: boolean;
   message?: string;
   data?: T;
+  token?: string;
   error?: string;
 }

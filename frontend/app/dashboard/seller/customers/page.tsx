@@ -190,11 +190,6 @@ export default function SellerCustomersPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-20">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard" label={t("seller.customerMgmt.back") || t("common.backToDashboard") || "Back to Dashboard"} />
-      </div>
-
       {/* Page Title & Stats Banner */}
       <div className="rounded-3xl bg-gradient-to-r from-[#174D25] to-[#24833A] p-5 text-white shadow-sm">
         <div className="flex items-start justify-between gap-3">

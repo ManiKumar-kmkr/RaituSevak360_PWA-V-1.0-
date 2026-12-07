@@ -82,5 +82,5 @@ export default function SchemeDynamicDetailPage() {
     );
   }
 
-  return <SchemeDetailView scheme={scheme} onBack={handleBack} />;
+  return <SchemeDetailView scheme={scheme} onBack={handleBack} showBackButton={false} />;
 }

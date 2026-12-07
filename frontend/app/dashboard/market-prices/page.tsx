@@ -104,15 +104,6 @@ export default function MarketPricesPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 sm:gap-5 pb-20">
-      {/* Top Back Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="btn-back-dashboard"
-          href="/dashboard"
-          label={t("marketPrices.backToDashboard") || t("common.backToDashboard") || "Back to Dashboard"}
-        />
-      </div>
-
       {/* 1. Header & Location Bar */}
       <div className="rounded-2xl border border-[#DCE7DD] bg-white p-5 sm:p-7 shadow-2xs">
         {/* Top: Title & Mandi Location */}

@@ -199,22 +199,19 @@ export default function GovtWelfareReportsWorkspace() {
         <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              {selectedProgramme ? (
-                <button
-                  id="btn-back-to-reports"
-                  onClick={() => setSelectedProgramme(null)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 min-h-[44px]"
-                >
-                  <ArrowRight size={16} className="rotate-180" />
-                  <span>{t("govtWelfareReports.backToReports")}</span>
-                </button>
-              ) : (
-                <BackButton
-                  href="/dashboard"
-                  label={t("govtWelfareReports.backToDashboard")}
-                />
+              {selectedProgramme && (
+                <>
+                  <button
+                    id="btn-back-to-reports"
+                    onClick={() => setSelectedProgramme(null)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 min-h-[44px]"
+                  >
+                    <ArrowRight size={16} className="rotate-180" />
+                    <span>{t("govtWelfareReports.backToReports")}</span>
+                  </button>
+                  <div className="h-6 w-px bg-slate-200" />
+                </>
               )}
-              <div className="h-6 w-px bg-slate-200" />
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">

@@ -111,15 +111,8 @@ export default function WeatherPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-8">
-      {/* 1. TOP BREADCRUMB & SUB-NAVIGATION TABS */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        {/* Back to Farmer Dashboard link */}
-        <BackButton
-          id="btn-weather-back-dashboard"
-          href="/dashboard"
-          label={t("weather.overview.backToDashboard")}
-        />
-
+      {/* 1. TOP SUB-NAVIGATION TABS */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
         {/* Three Figma Screen Tabs (Overview, 7-Day Forecast, Severe Alerts) */}
         <div className="inline-flex items-center rounded-2xl bg-[#F3F6F3] p-1.5 border border-[#DCE7DD] shadow-2xs self-start sm:self-auto w-full sm:w-auto">
           {/* Tab 1: Overview */}

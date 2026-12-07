@@ -158,31 +158,31 @@ export default function GovtSchemesHub() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-16">
-      {/* Contextual Back Navigation */}
-      <div className="flex items-center justify-between">
-        {viewMode === "registry" ? (
-          <BackButton href="/dashboard" label="Back to Dashboard" />
-        ) : viewMode === "details" ? (
-          <BackButton
-            onClick={() => {
-              setViewMode("registry");
-              setSelectedSchemeId(null);
-            }}
-            label="Back to Schemes Registry"
-          />
-        ) : (
-          <BackButton
-            onClick={() => {
-              if (selectedSchemeId) {
-                setViewMode("details");
-              } else {
+      {/* Contextual In-Page Back Navigation */}
+      {viewMode !== "registry" && (
+        <div className="flex items-center justify-between">
+          {viewMode === "details" ? (
+            <BackButton
+              onClick={() => {
                 setViewMode("registry");
-              }
-            }}
-            label={selectedSchemeId ? "Back to Scheme Details" : "Back to Schemes Registry"}
-          />
-        )}
-      </div>
+                setSelectedSchemeId(null);
+              }}
+              label="Back to Schemes Registry"
+            />
+          ) : (
+            <BackButton
+              onClick={() => {
+                if (selectedSchemeId) {
+                  setViewMode("details");
+                } else {
+                  setViewMode("registry");
+                }
+              }}
+              label={selectedSchemeId ? "Back to Scheme Details" : "Back to Schemes Registry"}
+            />
+          )}
+        </div>
+      )}
 
       {/* Main Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl bg-white p-5 border border-gray-200 shadow-2xs">

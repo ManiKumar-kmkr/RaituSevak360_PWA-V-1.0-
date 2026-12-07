@@ -396,10 +396,8 @@ export default function NotificationsPage() {
 
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-20">
-        {/* Top Breadcrumb Back Navigation */}
-        <div className="flex items-center justify-between">
-          <BackButton href="/dashboard" label={t("common.backToDashboard") || "Back to Dashboard"} />
-
+        {/* Top Context Badge */}
+        <div className="flex items-center justify-end">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-[#174D25] border border-emerald-200/50">
             <Sparkles size={11} className="text-amber-500" />
             Seller Notification Center
@@ -607,10 +605,8 @@ export default function NotificationsPage() {
 
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-20">
-        {/* Top Breadcrumb Back Navigation */}
-        <div className="flex items-center justify-between">
-          <BackButton href="/dashboard" label={t("common.backToDashboard") || "Back to Dashboard"} />
-
+        {/* Top Context Badge */}
+        <div className="flex items-center justify-end">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-[#174D25] border border-emerald-200/50">
             <Sparkles size={11} className="text-amber-500" />
             Expert Advisory Center
@@ -765,11 +761,6 @@ export default function NotificationsPage() {
   // ==========================================
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-16">
-      {/* Top Breadcrumb Back Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard" label={t("common.backToDashboard") || "Back to Dashboard"} />
-      </div>
-
       {/* Notifications Header */}
       <div className="flex items-center justify-between rounded-3xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex items-center gap-3">

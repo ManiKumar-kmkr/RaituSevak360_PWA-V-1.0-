@@ -191,22 +191,16 @@ export default function GovtReportsHub() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 pb-16">
-      {/* Contextual Single Back Navigation */}
-      <div className="flex items-center justify-between">
-        {selectedDistrictReport ? (
+      {/* In-Page Detail Back Navigation */}
+      {selectedDistrictReport && (
+        <div className="flex items-center justify-between">
           <BackButton
             id="btn-report-back-to-reports"
             onClick={() => setSelectedDistrictReport(null)}
             label={t("govtReports.backToReports") || "Back to Reports"}
           />
-        ) : (
-          <BackButton
-            id="btn-report-back-to-dashboard"
-            href="/dashboard"
-            label={t("common.backToDashboard") || "Back to Dashboard"}
-          />
-        )}
-      </div>
+        </div>
+      )}
 
       {downloadNotice && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs font-bold text-[#174D25] flex items-center gap-2">

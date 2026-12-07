@@ -30,7 +30,7 @@ import { useExpertStore } from "@/store/expert-store";
 import { EXPERT_SPECIALIZATIONS } from "@/services/expert";
 import BackButton from "@/components/ui/BackButton";
 
-const ALL_LANGUAGES = ["Telugu", "English", "Hindi", "Kannada", "Marathi", "Tamil"];
+const ALL_LANGUAGES = ["English", "Telugu", "Hindi"];
 
 export default function ExpertOnboardingWizard() {
   const router = useRouter();
@@ -105,11 +105,9 @@ export default function ExpertOnboardingWizard() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-20">
       {/* Top Header Navigation */}
-      <div className="flex items-center justify-between">
-        {step > 1 && step < 5 ? (
+      <div className={`flex items-center ${step > 1 && step < 5 ? "justify-between" : "justify-end"}`}>
+        {step > 1 && step < 5 && (
           <BackButton onClick={handleBack} label="Previous Step" />
-        ) : (
-          <BackButton href="/dashboard" label="Back to Dashboard" />
         )}
         <span className="text-xs font-semibold text-gray-500">
           Step {step} of 5

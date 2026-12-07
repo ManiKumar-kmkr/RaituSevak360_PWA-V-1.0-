@@ -20,8 +20,8 @@ import authService from "@/services/auth";
 import RoleSwitchModal from "./RoleSwitchModal";
 
 const LANGUAGES = [
-  { code: "te", label: "తెలుగు" },
   { code: "en", label: "English" },
+  { code: "te", label: "తెలుగు" },
   { code: "hi", label: "हिन्दी" },
 ];
 

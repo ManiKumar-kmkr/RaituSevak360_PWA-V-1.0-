@@ -918,21 +918,13 @@ export default function GovtVerificationWorkspace() {
         </div>
       )}
 
-      {/* SINGLE VISIBLE BACK CONTROL HIERARCHY */}
-      {selectedRequest ? (
+      {/* In-Page Detail Back Control (Top-level back handled by AppHeader) */}
+      {selectedRequest && (
         <div className="flex items-center justify-between">
           <BackButton
             id="btn-verification-back-to-list"
             onClick={() => setSelectedRequest(null)}
             label={t("govtVerification.backToVerification") || "Back to Verification"}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center justify-between">
-          <BackButton
-            id="btn-verification-back-to-dashboard"
-            href="/dashboard"
-            label={t("common.backToDashboard") || "Back to Dashboard"}
           />
         </div>
       )}

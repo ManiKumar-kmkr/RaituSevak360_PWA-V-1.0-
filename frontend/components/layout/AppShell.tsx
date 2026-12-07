@@ -43,6 +43,12 @@ export default function AppShell({ children }: AppShellProps) {
       return;
     }
 
+    // New Google users missing required contact mobile -> /complete-profile
+    if (!user?.mobile) {
+      router.replace("/complete-profile");
+      return;
+    }
+
     // Unassigned role -> redirect to /role-selection
     if (!user?.role && !selectedRole) {
       router.replace("/role-selection");
@@ -78,6 +84,22 @@ export default function AppShell({ children }: AppShellProps) {
           <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#24833A] border-t-transparent" />
           <span className="text-xs font-semibold text-[#174D25]">
             Redirecting to Login...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user?.mobile) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F8EE] p-4 text-center">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A] shadow-xs">
+            <Sprout size={32} strokeWidth={2.4} />
+          </div>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#24833A] border-t-transparent" />
+          <span className="text-xs font-semibold text-[#174D25]">
+            Completing profile...
           </span>
         </div>
       </div>

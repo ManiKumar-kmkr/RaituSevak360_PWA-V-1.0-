@@ -242,7 +242,11 @@ export default function SellerOnboardingPage() {
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-16">
       {/* Top Navigation Bar */}
       <div className="flex items-center justify-between">
-        <BackButton onClick={handleBack} label={t("common.back") || "Back"} />
+        {step > 1 && step < 6 ? (
+          <BackButton onClick={handleBack} label={t("common.back") || "Back"} />
+        ) : (
+          <div className="w-10" />
+        )}
         <div className="flex flex-col items-center">
           <h1 className="text-base sm:text-lg font-bold text-[#174D25]">
             {step === 6 ? "Registration Successful" : "Seller Onboarding"}

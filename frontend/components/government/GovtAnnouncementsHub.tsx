@@ -800,21 +800,13 @@ export default function GovtAnnouncementsHub() {
         </div>
       )}
 
-      {/* STRICT BACK NAVIGATION: EXACTLY ONE VISIBLE BACK CONTROL */}
-      {selectedAnnouncement ? (
+      {/* In-Page Detail Back Control (Top-level back handled by AppHeader) */}
+      {selectedAnnouncement && (
         <div className="flex items-center justify-between">
           <BackButton
             id="btn-announcement-back-to-list"
             onClick={() => setSelectedAnnouncement(null)}
             label={t("govtAnnouncements.backToAnnouncements") || "Back to Announcements"}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center justify-between">
-          <BackButton
-            id="btn-announcement-back-to-dashboard"
-            href="/dashboard"
-            label={t("common.backToDashboard") || "Back to Dashboard"}
           />
         </div>
       )}

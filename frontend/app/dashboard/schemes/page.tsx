@@ -139,14 +139,6 @@ function FarmerSchemesContent() {
   // Otherwise, render Screen 1: Government Schemes List
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-20">
-      {/* Top Back Navigation to Dashboard */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          href="/dashboard"
-          label={t("schemes.backToDashboard") || "Back to Dashboard"}
-        />
-      </div>
-
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex items-center gap-3.5">

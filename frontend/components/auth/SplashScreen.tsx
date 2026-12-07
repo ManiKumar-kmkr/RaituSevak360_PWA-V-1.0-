@@ -20,14 +20,21 @@ export default function SplashScreen({
   const router = useRouter();
   const { t } = useTranslation();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useAuthStore((state) => state.user);
   const selectedRole = useAuthStore((state) => state.selectedRole);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   useEffect(() => {
     if (!autoRedirect) return;
 
-    // If user is already authenticated with a role, skip directly to dashboard
-    const targetUrl = isAuthenticated ? (selectedRole ? "/dashboard" : "/role-selection") : redirectUrl;
+    // If user is already authenticated, route according to onboarding state
+    const targetUrl = isAuthenticated
+      ? !user?.mobile
+        ? "/complete-profile"
+        : selectedRole
+        ? "/dashboard"
+        : "/role-selection"
+      : redirectUrl;
 
     const timer = setTimeout(() => {
       setIsTransitioning(true);
@@ -37,11 +44,17 @@ export default function SplashScreen({
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [autoRedirect, delayMs, redirectUrl, router, isAuthenticated, selectedRole]);
+  }, [autoRedirect, delayMs, redirectUrl, router, isAuthenticated, selectedRole, user]);
 
   const handleManualSkip = () => {
     setIsTransitioning(true);
-    const targetUrl = isAuthenticated ? (selectedRole ? "/dashboard" : "/role-selection") : redirectUrl;
+    const targetUrl = isAuthenticated
+      ? !user?.mobile
+        ? "/complete-profile"
+        : selectedRole
+        ? "/dashboard"
+        : "/role-selection"
+      : redirectUrl;
     router.push(targetUrl);
   };
 

@@ -4,16 +4,10 @@ import React, { useState, forwardRef } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 
-export interface PasswordInputProps {
-  id?: string;
-  name?: string;
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+export interface PasswordInputProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: string;
   error?: string;
-  placeholder?: string;
-  autoComplete?: string;
-  disabled?: boolean;
 }
 
 const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
@@ -28,6 +22,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       placeholder,
       autoComplete = "current-password",
       disabled = false,
+      ...rest
     },
     ref
   ) => {
@@ -66,9 +61,10 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             type={showPassword ? "text" : "password"}
             autoComplete={autoComplete}
             disabled={disabled}
-            value={value}
+            value={value ?? ""}
             onChange={onChange}
-            placeholder={placeholder}
+            placeholder={effectivePlaceholder}
+            {...rest}
             className="
               min-w-0 flex-1 bg-white text-sm text-gray-900 outline-none
               caret-[#24833A] placeholder:text-gray-400

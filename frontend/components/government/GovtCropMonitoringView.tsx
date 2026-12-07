@@ -400,21 +400,13 @@ export default function GovtCropMonitoringView() {
         </div>
       )}
 
-      {/* SINGLE VISIBLE BACK CONTROL HIERARCHY */}
-      {selectedRecord ? (
+      {/* In-Page Detail Back Control (Top-level back handled by AppHeader) */}
+      {selectedRecord && (
         <div className="flex items-center justify-between">
           <BackButton
             id="btn-crop-back-to-crops"
             onClick={() => setSelectedRecord(null)}
             label={t("govtCrops.backToCropHealth") || "Back to Crop Health"}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center justify-between">
-          <BackButton
-            id="btn-crop-back-to-dashboard"
-            href="/dashboard"
-            label={t("common.backToDashboard") || "Back to Dashboard"}
           />
         </div>
       )}

@@ -10,20 +10,17 @@ import LanguageCard from "@/components/auth/LanguageCard";
 import PrimaryButton from "@/components/auth/PrimaryButton";
 
 const LANGUAGES: LanguageOption[] = [
-  { code: "te", name: "Telugu", nativeName: "తెలుగు", englishLabel: "Telugu" },
-  { code: "en", name: "English", nativeName: "English", englishLabel: "English" },
-  { code: "hi", name: "Hindi", nativeName: "हिन्दी", englishLabel: "Hindi" },
-  { code: "ta", name: "Tamil", nativeName: "தமிழ்", englishLabel: "Tamil" },
-  { code: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ", englishLabel: "Kannada" },
-  { code: "mr", name: "Marathi", nativeName: "मराठी", englishLabel: "Marathi" },
-  { code: "bn", name: "Bengali", nativeName: "বাংলা", englishLabel: "Bengali" },
-  { code: "gu", name: "Gujarati", nativeName: "ગુજરાતી", englishLabel: "Gujarati" },
+  { code: "en", name: "English", nativeName: "English", englishLabel: "English (EN)" },
+  { code: "te", name: "Telugu", nativeName: "తెలుగు", englishLabel: "Telugu (తెలుగు)" },
+  { code: "hi", name: "Hindi", nativeName: "हिन्दी", englishLabel: "Hindi (हिन्दी)" },
 ];
 
 export default function LanguageSelectionPage() {
   const router = useRouter();
   const { language, setLanguage, t } = useTranslation();
-  const [selected, setSelected] = useState<string>(language || "te");
+  const [selected, setSelected] = useState<string>(
+    language === "en" || language === "te" || language === "hi" ? language : "en"
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSelectLanguage = (code: string) => {
@@ -52,8 +49,8 @@ export default function LanguageSelectionPage() {
             brandText={t("common.appName")}
           />
 
-          {/* 2-Column Languages Grid */}
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-3.5">
+          {/* 3 Supported Languages Cards */}
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {LANGUAGES.map((lang) => (
               <LanguageCard
                 key={lang.code}

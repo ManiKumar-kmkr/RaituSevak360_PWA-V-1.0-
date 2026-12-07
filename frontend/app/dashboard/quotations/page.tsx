@@ -158,11 +158,6 @@ export default function ReceivedQuotationsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-20">
-      {/* Top Header & Breadcrumb */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard" label={t("seller.quotations.back") || t("common.backToDashboard") || "Back to Dashboard"} />
-      </div>
-
       {/* Page Title */}
       <div className="rounded-2xl bg-gradient-to-r from-[#174D25] to-[#24833A] p-5 text-white shadow-2xs">
         <div className="flex items-start justify-between gap-3">

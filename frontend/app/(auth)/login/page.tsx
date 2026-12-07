@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Sprout } from "lucide-react";
 import { loginSchema, LoginFormValues } from "@/validations";
 import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -13,18 +14,33 @@ import AuthPageLayout from "@/components/auth/AuthPageLayout";
 import AuthHeader from "@/components/auth/AuthHeader";
 import MobileNumberInput from "@/components/auth/MobileNumberInput";
 import PasswordInput from "@/components/auth/PasswordInput";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import PrimaryButton from "@/components/auth/PrimaryButton";
 import ErrorMessage from "@/components/auth/ErrorMessage";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { t } = useTranslation();
   const setAuth = useAuthStore((state) => state.setAuth);
-  const setPendingMobile = useAuthStore((state) => state.setPendingMobile);
+
   const [apiError, setApiError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  useEffect(() => {
+    const errParam = searchParams.get("error");
+    if (!errParam) return;
+    if (errParam === "google_not_configured") {
+      setApiError(t("login.errors.googleNotConfigured"));
+    } else if (errParam === "google_cancelled") {
+      setApiError(t("login.errors.googleCancelled"));
+    } else {
+      setApiError(errParam);
+    }
+  }, [searchParams, t]);
+
   const {
+    register,
     handleSubmit,
     setValue,
     watch,
@@ -51,44 +67,29 @@ export default function LoginPage() {
         password: data.password,
       });
 
-      if (response.token && response.user) {
+      if (response.user && response.token) {
         setAuth(response.user, response.token);
-        if (response.user.role) {
+        if (!response.user.mobile) {
+          router.push("/complete-profile");
+        } else if (response.user.role) {
           router.push("/dashboard");
         } else {
           router.push("/role-selection");
         }
-      } else if (response.requiresOtp) {
-        setPendingMobile(data.mobile.trim(), "login");
-        router.push("/verify-otp");
       } else {
-        setPendingMobile(data.mobile.trim(), "login");
-        router.push("/verify-otp");
+        setApiError(t("login.errors.serverError"));
       }
     } catch (err: unknown) {
       const rawMsg = err instanceof Error ? err.message : "";
-
-      if (
-        rawMsg.includes("not found") ||
-        rawMsg.includes("register first")
-      ) {
-        setApiError(t("login.errors.userNotFound"));
+      if (rawMsg.toLowerCase().includes("google sign-in")) {
+        setApiError(t("login.errors.googleOnlyAccount"));
       } else if (
-        rawMsg.includes("password") ||
-        rawMsg.includes("Incorrect")
+        rawMsg.toLowerCase().includes("invalid mobile number or password") ||
+        rawMsg.toLowerCase().includes("incorrect")
       ) {
         setApiError(t("login.errors.invalidCredentials"));
-      } else if (
-        rawMsg.includes("10-digit") ||
-        rawMsg.includes("valid")
-      ) {
+      } else if (rawMsg.toLowerCase().includes("10-digit")) {
         setApiError(t("login.errors.mobileRequired"));
-      } else if (
-        rawMsg.includes("connect") ||
-        rawMsg.includes("network") ||
-        rawMsg.includes("timeout")
-      ) {
-        setApiError(t("login.errors.serverError"));
       } else {
         setApiError(rawMsg || t("login.errors.serverError"));
       }
@@ -97,104 +98,78 @@ export default function LoginPage() {
     }
   };
 
-  const handleLoginWithOtp = async () => {
-    if (mobileValue && mobileValue.length === 10) {
-      setPendingMobile(mobileValue, "login");
-
-      try {
-        await authService.sendOtp({
-          mobile: mobileValue,
-          purpose: "login",
-        });
-      } catch {
-        // Continue to verify-otp
-      }
-    }
-
-    router.push("/verify-otp");
-  };
-
   return (
     <AuthPageLayout>
       <div className="flex flex-1 flex-col justify-between">
         <div>
-          {/* Header */}
           <AuthHeader
-            title={t("login.title")}
-            subtitle={t("login.subtitle")}
+            title=""
             showBack={true}
             backHref="/welcome"
             showBrand={true}
             brandText={t("common.appName")}
           />
 
-          <ErrorMessage
-            message={apiError}
-            onDismiss={() => setApiError(null)}
-          />
-
-          {/* Login Form */}
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            className="flex flex-col gap-4 sm:gap-4.5"
-            noValidate
-          >
-            {/* Mobile Number */}
-            <MobileNumberInput
-              id="mobile"
-              label={t("login.mobileLabel")}
-              placeholder={t("login.mobilePlaceholder")}
-              value={mobileValue}
-              onChange={(val) => {
-                setValue("mobile", val, {
-                  shouldValidate: true,
-                });
-              }}
-              error={
-                errors.mobile
-                  ? t("login.errors.mobileRequired")
-                  : undefined
-              }
-            />
-
-            {/* Password */}
-            <PasswordInput
-              id="password"
-              label={t("login.passwordLabel")}
-              placeholder={t("login.passwordPlaceholder")}
-              value={passwordValue}
-              onChange={(e) => {
-                setValue("password", e.target.value, {
-                  shouldValidate: true,
-                });
-              }}
-              error={
-                errors.password
-                  ? t("login.errors.passwordMinLength")
-                  : undefined
-              }
-            />
-
-            {/* OTP + Forgot Password Links */}
-            <div className="flex items-center justify-between text-xs pt-1">
-              <button
-                type="button"
-                onClick={handleLoginWithOtp}
-                className="font-medium text-[#24833A] hover:underline"
-              >
-                {t("login.loginWithOtp")}
-              </button>
-
-              <Link
-                href="/forgot-password"
-                className="font-medium text-gray-500 hover:text-[#24833A] hover:underline"
-              >
-                {t("login.forgotPassword")}
-              </Link>
+          <div className="rounded-3xl border border-[#DCE7D6] bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5 flex flex-col items-center text-center">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A] shadow-xs">
+                <Sprout size={26} strokeWidth={2.2} />
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-[#174D25]">
+                {t("login.welcomeTitle")}
+              </h1>
+              <p className="mt-1 text-xs font-medium text-gray-500 sm:text-sm">
+                {t("login.welcomeSubtitle")}
+              </p>
             </div>
 
-            {/* Submit Button */}
-            <div className="mt-4">
+            <ErrorMessage
+              message={apiError}
+              onDismiss={() => setApiError(null)}
+            />
+
+            {/* Direct Mobile Number + Password Sign-In Form */}
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              className="flex flex-col gap-4"
+              noValidate
+            >
+              <MobileNumberInput
+                id="mobile"
+                label={t("login.mobileLabel")}
+                placeholder={t("login.mobilePlaceholder")}
+                value={mobileValue}
+                onChange={(val) => {
+                  setValue("mobile", val, { shouldValidate: true });
+                }}
+                error={
+                  errors.mobile ? t("login.errors.mobileRequired") : undefined
+                }
+              />
+
+              <PasswordInput
+                id="password"
+                label={t("login.passwordLabel")}
+                placeholder={t("login.passwordPlaceholder")}
+                autoComplete="current-password"
+                value={passwordValue}
+                {...register("password")}
+                error={
+                  errors.password
+                    ? t("login.errors.passwordRequired")
+                    : undefined
+                }
+              />
+
+              <div className="flex justify-end">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-semibold text-[#24833A] hover:underline"
+                >
+                  {t("login.forgotPassword")}
+                </Link>
+              </div>
+
               <PrimaryButton
                 type="submit"
                 isLoading={isLoading}
@@ -202,29 +177,52 @@ export default function LoginPage() {
               >
                 {t("login.signInButton")}
               </PrimaryButton>
+            </form>
+
+            {/* OR Divider */}
+            <div className="relative my-5 flex items-center justify-center">
+              <div className="w-full border-t border-gray-200" />
+              <span className="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                {t("login.orDivider")}
+              </span>
+              <div className="w-full border-t border-gray-200" />
             </div>
-          </form>
+
+            {/* Continue with Google (Real OAuth 2.0) */}
+            <GoogleSignInButton
+              label={t("login.continueWithGoogle")}
+              onError={(msg) => setApiError(msg)}
+            />
+          </div>
         </div>
 
         {/* Bottom Registration Link */}
         <div className="mt-8 border-t border-[#DCE7D6] pt-5 text-center">
-          <p className="text-xs text-gray-500 font-medium">
-            {t("login.newToRaituSevak")}
+          <p className="text-xs font-medium text-gray-600 sm:text-sm">
+            {t("login.noAccount")}{" "}
+            <Link
+              href="/register"
+              className="font-bold text-[#24833A] hover:underline"
+            >
+              {t("login.createAccountLink")}
+            </Link>
           </p>
-
-          <Link
-            href="/register"
-            className="
-              mt-3 flex h-11 w-full items-center justify-center
-              rounded-xl border border-[#24833A] bg-transparent
-              text-sm font-semibold text-[#24833A] transition
-              hover:bg-[#EAF4E5] active:scale-[0.99]
-            "
-          >
-            {t("login.createAccountButton")}
-          </Link>
         </div>
       </div>
     </AuthPageLayout>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#F4F8EE]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#24833A] border-t-transparent" />
+        </div>
+      }
+    >
+      <LoginContent />
+    </Suspense>
   );
 }

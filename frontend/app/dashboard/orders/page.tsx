@@ -99,27 +99,27 @@ export default function OrdersPage() {
     label: string;
     description: string;
   }[] = [
-    {
-      status: "Ready for Dispatch",
-      label: "Ready for Dispatch",
-      description: "Order placed by farmer. Verified and awaiting packaging.",
-    },
-    {
-      status: "Packed",
-      label: "Packed",
-      description: "Inputs quality checked, tagged with batch code, and securely packed.",
-    },
-    {
-      status: "Dispatched",
-      label: "Dispatched",
-      description: "Handed over to rural logistics / agri-carrier in transit to farm.",
-    },
-    {
-      status: "Delivered",
-      label: "Delivered",
-      description: "Consignment safely delivered to the farmer's designated address.",
-    },
-  ];
+      {
+        status: "Ready for Dispatch",
+        label: "Ready for Dispatch",
+        description: "Order placed by farmer. Verified and awaiting packaging.",
+      },
+      {
+        status: "Packed",
+        label: "Packed",
+        description: "Inputs quality checked, tagged with batch code, and securely packed.",
+      },
+      {
+        status: "Dispatched",
+        label: "Dispatched",
+        description: "Handed over to rural logistics / agri-carrier in transit to farm.",
+      },
+      {
+        status: "Delivered",
+        label: "Delivered",
+        description: "Consignment safely delivered to the farmer's designated address.",
+      },
+    ];
 
   const getStepIndex = (status: SellerFulfillmentStatus): number => {
     switch (status) {
@@ -188,18 +188,8 @@ export default function OrdersPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
-      {/* Top Breadcrumb Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="orders-back-link"
-          href={activeRole === "seller" || activeTab === "seller" ? "/dashboard" : "/dashboard/profile"}
-          label={
-            activeRole === "seller" || activeTab === "seller"
-              ? t("common.backToDashboard") || "Back to Dashboard"
-              : "Back to Profile"
-          }
-        />
-
+      {/* Top Action Link */}
+      <div className="flex items-center justify-end">
         <Link
           href="/dashboard/marketplace"
           className="text-xs font-bold text-[#24833A] hover:underline cursor-pointer"
@@ -248,11 +238,10 @@ export default function OrdersPage() {
           <button
             type="button"
             onClick={() => setActiveTab("farmer")}
-            className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap text-center ${
-              activeTab === "farmer"
-                ? "bg-white text-[#174D25] shadow-xs"
-                : "text-gray-500 hover:text-gray-900"
-            }`}
+            className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap text-center ${activeTab === "farmer"
+              ? "bg-white text-[#174D25] shadow-xs"
+              : "text-gray-500 hover:text-gray-900"
+              }`}
           >
             My Farm Purchases ({orders.length})
           </button>
@@ -261,11 +250,10 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => setActiveTab("seller")}
-              className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap text-center ${
-                activeTab === "seller"
-                  ? "bg-white text-[#174D25] shadow-xs"
-                  : "text-gray-500 hover:text-gray-900"
-              }`}
+              className={`flex-1 sm:flex-none rounded-lg px-4 py-2 text-xs font-bold transition active:scale-95 cursor-pointer whitespace-nowrap text-center ${activeTab === "seller"
+                ? "bg-white text-[#174D25] shadow-xs"
+                : "text-gray-500 hover:text-gray-900"
+                }`}
             >
               Seller Dispatches ({sellerOrders.length})
             </button>
@@ -613,21 +601,19 @@ export default function OrdersPage() {
                   <div key={sIdx} className="flex items-start gap-3">
                     <div className="flex flex-col items-center">
                       <div
-                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                          isCompleted
-                            ? "bg-[#24833A] text-white"
-                            : isActive
+                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${isCompleted
+                          ? "bg-[#24833A] text-white"
+                          : isActive
                             ? "border-2 border-[#24833A] bg-emerald-50 text-[#24833A] ring-4 ring-emerald-100"
                             : "border border-gray-200 bg-gray-100 text-gray-400"
-                        }`}
+                          }`}
                       >
                         {isCompleted ? <Check size={14} /> : sIdx + 1}
                       </div>
                       {sIdx < 3 && (
                         <div
-                          className={`w-0.5 h-8 my-1 ${
-                            isCompleted ? "bg-[#24833A]" : "bg-gray-200"
-                          }`}
+                          className={`w-0.5 h-8 my-1 ${isCompleted ? "bg-[#24833A]" : "bg-gray-200"
+                            }`}
                         />
                       )}
                     </div>
@@ -635,13 +621,12 @@ export default function OrdersPage() {
                     <div className="flex-1 pb-1">
                       <div className="flex items-center justify-between">
                         <span
-                          className={`text-xs font-bold ${
-                            isActive
-                              ? "text-[#174D25]"
-                              : isCompleted
+                          className={`text-xs font-bold ${isActive
+                            ? "text-[#174D25]"
+                            : isCompleted
                               ? "text-gray-900"
                               : "text-gray-400"
-                          }`}
+                            }`}
                         >
                           {step.title}
                         </span>
@@ -761,13 +746,12 @@ export default function OrdersPage() {
                       <div key={step.status} className="flex items-start gap-3">
                         <div className="flex flex-col items-center">
                           <div
-                            className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-all ${
-                              isCompleted || isStepDeliveredDone
-                                ? "bg-[#24833A] text-white"
-                                : isCurrent
+                            className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-all ${isCompleted || isStepDeliveredDone
+                              ? "bg-[#24833A] text-white"
+                              : isCurrent
                                 ? "border-2 border-[#24833A] bg-white text-[#24833A] ring-3 ring-emerald-100 shadow-2xs"
                                 : "border border-gray-200 bg-white text-gray-400"
-                            }`}
+                              }`}
                           >
                             {isCompleted || isStepDeliveredDone ? (
                               <Check size={13} strokeWidth={2.8} />
@@ -779,23 +763,21 @@ export default function OrdersPage() {
                           </div>
                           {idx < fulfillmentSteps.length - 1 && (
                             <div
-                              className={`w-0.5 h-5 my-0.5 ${
-                                currentOrder > idx ? "bg-[#24833A]" : "bg-gray-200"
-                              }`}
+                              className={`w-0.5 h-5 my-0.5 ${currentOrder > idx ? "bg-[#24833A]" : "bg-gray-200"
+                                }`}
                             />
                           )}
-                        </div>
 
+                        </div>
                         <div className="flex-1 pb-1">
                           <div className="flex items-center justify-between">
                             <span
-                              className={`text-xs font-bold ${
-                                isCurrent
-                                  ? "text-[#174D25]"
-                                  : isCompleted || isStepDeliveredDone
+                              className={`text-xs font-bold ${isCurrent
+                                ? "text-[#174D25]"
+                                : isCompleted || isStepDeliveredDone
                                   ? "text-gray-900"
                                   : "text-gray-400"
-                              }`}
+                                }`}
                             >
                               {step.label}
                             </span>

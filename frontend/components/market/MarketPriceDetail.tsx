@@ -115,15 +115,6 @@ export default function MarketPriceDetail({
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 sm:gap-6 pb-20">
-      {/* Top Header Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="btn-back-to-prices"
-          onClick={onBackToList}
-          label={t("marketPrices.backToPrices") || "Back to Market Prices"}
-        />
-      </div>
-
       {/* 1. Title Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-3xl border border-[#DCE7DD] bg-white p-4 sm:p-5 shadow-2xs">
         <div className="flex items-center gap-3">
@@ -588,13 +579,6 @@ export default function MarketPriceDetail({
         )}
       </div>
 
-      {/* 8. Bottom Action Bar */}
-      <div className="flex justify-between items-center pt-2">
-        <BackButton
-          onClick={onBackToList}
-          label={t("marketPrices.backToPrices") || "Back to Market Prices"}
-        />
-      </div>
     </div>
   );
 }

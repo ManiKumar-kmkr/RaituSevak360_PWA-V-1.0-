@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   Bell,
   User,
-  LogOut,
   Globe,
   ArrowLeftRight,
   ChevronDown,
@@ -27,8 +26,8 @@ interface AppHeaderProps {
 }
 
 const LANGUAGES = [
-  { code: "te", label: "తెలుగు" },
   { code: "en", label: "English" },
+  { code: "te", label: "తెలుగు" },
   { code: "hi", label: "हिन्दी" },
 ];
 
@@ -38,7 +37,6 @@ export default function AppHeader({}: AppHeaderProps) {
   const { t, language, setLanguage } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const selectedRole = useAuthStore((state) => state.selectedRole);
-  const logout = useAuthStore((state) => state.logout);
 
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
@@ -89,78 +87,33 @@ export default function AppHeader({}: AppHeaderProps) {
   ]);
 
   const handleHeaderBack = () => {
-    if (
-      pathname === "/dashboard/ai-advisor" ||
-      pathname === "/dashboard/weather" ||
-      pathname === "/dashboard/community" ||
-      pathname === "/dashboard/notifications" ||
-      pathname === "/dashboard/settings" ||
-      pathname === "/dashboard/profile" ||
-      pathname === "/dashboard/labour" ||
-      pathname === "/dashboard/farm" ||
-      pathname === "/dashboard/schemes" ||
-      pathname === "/dashboard/orders" ||
-      pathname === "/dashboard/consultations" ||
-      pathname === "/dashboard/crops" ||
-      pathname === "/dashboard/soil" ||
-      pathname === "/dashboard/expert/onboarding" ||
-      pathname === "/dashboard/announcements" ||
-      pathname === "/dashboard/reports" ||
-      pathname === "/dashboard/government/onboarding" ||
-      pathname === "/dashboard/government/verification" ||
-      pathname === "/dashboard/government/farmers" ||
-      pathname.startsWith("/dashboard/seller")
+    if (pathname === "/dashboard/marketplace/payment") {
+      router.push("/dashboard/marketplace/cart");
+    } else if (
+      pathname === "/dashboard/marketplace/cart" ||
+      pathname === "/dashboard/marketplace/order-confirmation" ||
+      pathname.startsWith("/dashboard/marketplace/")
     ) {
-      router.push("/dashboard");
+      router.push("/dashboard/marketplace");
+    } else if (pathname.startsWith("/dashboard/schemes/")) {
+      router.push("/dashboard/schemes");
+    } else if (pathname === "/dashboard/consultations/call") {
+      router.push("/dashboard/consultations");
+    } else if (pathname === "/dashboard/bookings") {
+      router.push("/dashboard/machinery");
     } else if (pathname === "/dashboard/market-prices") {
       if (typeof window !== "undefined" && window.location.search.includes("crop=")) {
         router.push("/dashboard/market-prices");
       } else {
         router.push("/dashboard");
       }
-    } else if (pathname.startsWith("/dashboard/schemes/")) {
-      router.push("/dashboard/schemes");
-    } else if (pathname === "/dashboard/marketplace/payment") {
-      router.push("/dashboard/marketplace/cart");
-    } else if (pathname === "/dashboard/marketplace/cart" || pathname.startsWith("/dashboard/marketplace/")) {
-      router.push("/dashboard/marketplace");
-    } else if (pathname === "/dashboard/bookings") {
-      router.push("/dashboard/machinery");
-    } else if (typeof window !== "undefined" && window.history.length > 1) {
-      router.back();
     } else {
       router.push("/dashboard");
     }
   };
 
-  const handleLogout = async () => {
-    try {
-      await authService.logoutUser();
-    } catch {
-      // Ignore network errors on logout
-    }
-    logout();
-    router.replace("/login");
-  };
-
-  // Ensure exactly ONE back control: if the page already renders an inline BackButton, suppress duplicate header arrow
-  const pageHasInlineBack =
-    (activeRole === "expert" &&
-      (pathname === "/dashboard/crops" ||
-        pathname === "/dashboard/soil" ||
-        pathname === "/dashboard/ai-advisor" ||
-        pathname === "/dashboard/consultations" ||
-        pathname === "/dashboard/expert/onboarding")) ||
-    ((activeRole === "government" || activeRole === "govt") &&
-      (pathname === "/dashboard/announcements" ||
-        pathname === "/dashboard/reports" ||
-        pathname === "/dashboard/schemes" ||
-        pathname === "/dashboard/crops" ||
-        pathname === "/dashboard/government/onboarding" ||
-        pathname === "/dashboard/government/verification" ||
-        pathname === "/dashboard/government/farmers"));
-
-  const showHeaderBack = isSubPage && !pageHasInlineBack;
+  // Shared header provides the single consistent back button on all dashboard subpages
+  const showHeaderBack = isSubPage;
 
   return (
     <>
@@ -300,18 +253,6 @@ export default function AppHeader({}: AppHeaderProps) {
                 {displayName}
               </span>
             </Link>
-
-            {/* Logout Button */}
-            <button
-              id="btn-header-logout"
-              type="button"
-              onClick={handleLogout}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-200 bg-white text-red-600 shadow-2xs transition hover:bg-red-50 active:scale-95 cursor-pointer"
-              title={t("common.logout")}
-              aria-label="Log Out"
-            >
-              <LogOut size={15} />
-            </button>
           </div>
         </div>
       </header>

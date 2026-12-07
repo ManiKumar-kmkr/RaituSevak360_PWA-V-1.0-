@@ -33,24 +33,27 @@
     "supportBadge": "360° Ecosystem"
   },
   "login": {
-    "title": "Login to RaituSevak",
-    "subtitle": "Access your farming account",
+    "welcomeTitle": "Welcome Back",
+    "welcomeSubtitle": "Sign in to your RaituSevak360 account.",
     "mobileLabel": "Mobile Number",
     "mobilePlaceholder": "Enter 10-digit number",
     "passwordLabel": "Password",
-    "passwordPlaceholder": "Enter password",
-    "loginWithOtp": "Login with OTP",
+    "passwordPlaceholder": "Enter your password",
     "forgotPassword": "Forgot Password?",
-    "signInButton": "Log In",
-    "signingIn": "Signing In...",
-    "newToRaituSevak": "— New to RaituSevak? —",
-    "createAccountButton": "Create New Account",
+    "signInButton": "Sign In",
+    "signingIn": "Signing in...",
+    "orDivider": "OR",
+    "continueWithGoogle": "Continue with Google",
+    "redirectingToGoogle": "Connecting to Google...",
+    "noAccount": "Don't have an account?",
+    "createAccountLink": "Create Account",
     "errors": {
       "mobileRequired": "Enter a valid 10-digit mobile number.",
       "passwordRequired": "Password is required.",
-      "passwordMinLength": "Password must be at least 6 characters.",
-      "invalidCredentials": "Incorrect password. Please verify and try again.",
-      "userNotFound": "Account not found. Please register first.",
+      "invalidCredentials": "Invalid mobile number or password. Please try again.",
+      "googleOnlyAccount": "This account uses Google Sign-In. Please continue with Google.",
+      "googleNotConfigured": "Google Sign-In is not configured on the server yet. Please configure Google OAuth credentials or sign in with your mobile number and password.",
+      "googleCancelled": "Google Sign-In was cancelled. Please try again.",
       "serverError": "Unable to connect to server. Please try again."
     }
   },
@@ -61,7 +64,7 @@
     "namePlaceholder": "Enter your first and last name",
     "mobileLabel": "Mobile Number",
     "mobilePlaceholder": "Enter 10-digit number",
-    "emailLabel": "Email Address (Optional)",
+    "emailLabel": "Email Address",
     "emailPlaceholder": "Enter your email address",
     "passwordLabel": "Password",
     "passwordPlaceholder": "Create strong password",
@@ -83,27 +86,36 @@
       "passwordLength": "Password must contain at least 6 characters.",
       "confirmPasswordRequired": "Please confirm your password.",
       "confirmPasswordMismatch": "Passwords do not match.",
-      "termsRequired": "You must accept the Terms & Conditions and Privacy Policy."
+      "termsRequired": "You must accept the Terms & Conditions and Privacy Policy.",
+      "duplicateAccount": "An account with this email or mobile number already exists. Please sign in."
     }
   },
-  "otp": {
-    "title": "Verify OTP",
-    "subtitle": "Confirm your mobile number",
-    "sentText": "Enter the 6-digit code sent to",
-    "devHint": "Dev OTP:",
-    "autoFill": "Auto-fill",
-    "resendIn": "Resend code in",
-    "resendButton": "Resend Code",
-    "resending": "Resending...",
-    "verifyButton": "Verify & Proceed",
-    "verifying": "Verifying...",
-    "changeMobile": "Change Mobile Number",
-    "newCodeSent": "A new 6-digit code has been sent to your mobile number.",
-    "errors": {
-      "length": "Please enter all 6 digits of the OTP.",
-      "invalid": "Invalid OTP. Please check the code and try again.",
-      "expired": "OTP has expired. Please request a new code."
-    }
+  "googleAuth": {
+    "completingTitle": "Signing you in with Google",
+    "completingSubtitle": "Please wait while we prepare your RaituSevak360 account...",
+    "failedTitle": "Google Sign-In Failed",
+    "missingCode": "Google sign-in code is missing. Please try again.",
+    "backToLogin": "Back to Login"
+  },
+  "completeProfile": {
+    "title": "Complete Your Profile",
+    "subtitle": "Add your mobile number to finish setting up your account",
+    "mobileNote": "Your 10-digit mobile number is used for farm alerts, orders, and advisory contact.",
+    "continueButton": "Save & Continue"
+  },
+  "forgotPassword": {
+    "title": "Forgot Password",
+    "subtitle": "Enter your registered email address to reset your password",
+    "sendLinkButton": "Send Reset Link",
+    "openResetPage": "Reset Password Now (Dev Mode)",
+    "backToSignIn": "Back to Sign In"
+  },
+  "resetPassword": {
+    "title": "Reset Password",
+    "subtitle": "Choose a new password for your RaituSevak360 account",
+    "newPasswordLabel": "New Password",
+    "submitButton": "Update Password",
+    "missingToken": "Invalid or missing password reset link."
   },
   "roles": {
     "title": "Select Your Role",
@@ -210,14 +222,6 @@
     "marketPricesTile": "Market Prices",
     "marketPricesTileDesc": "Daily market rates & commodity price trends",
     "defaultUser": "User"
-  },
-  "forgotPassword": {
-    "title": "Reset Password",
-    "subtitle": "Verify your identity via mobile OTP",
-    "desc": "Enter your registered 10-digit mobile number. We will send a 6-digit verification code to reset your password.",
-    "sendButton": "Send Verification Code",
-    "remembered": "Remembered your password?",
-    "signInLink": "Sign In"
   },
   "nav": {
     "home": "Home",
@@ -1618,7 +1622,3 @@
     "focusAreas": "Thematic Focus Areas"
   }
 }
-
-
-
-

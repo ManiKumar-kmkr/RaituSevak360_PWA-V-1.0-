@@ -32,8 +32,8 @@ import RoleSwitchModal from "@/components/layout/RoleSwitchModal";
 import BackButton from "@/components/ui/BackButton";
 
 const LANGUAGES = [
-  { code: "te", label: "తెలుగు" },
   { code: "en", label: "English" },
+  { code: "te", label: "తెలుగు" },
   { code: "hi", label: "हिन्दी" },
 ];
 
@@ -90,17 +90,6 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
-      {/* Top Breadcrumb Back Navigation (Omitted for expert since AppHeader already provides predictable back arrow) */}
-      {activeRole !== "expert" && (
-        <div className="flex items-center justify-between">
-          <BackButton
-            id="settings-back-link"
-            href="/dashboard"
-            label={t("common.backToDashboard") || "Back to Dashboard"}
-          />
-        </div>
-      )}
-
       {/* Header — Role specific */}
       <div className="flex items-center gap-3.5 rounded-3xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A] shadow-2xs">

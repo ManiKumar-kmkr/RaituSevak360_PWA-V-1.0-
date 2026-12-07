@@ -8,13 +8,10 @@ interface AuthState {
   isAuthenticated: boolean;
   selectedLanguage: string;
   selectedRole?: UserRole;
-  pendingMobile: string;
-  pendingPurpose: 'login' | 'register' | 'verify';
 
   // Actions
   setLanguage: (code: string) => void;
   setRole: (role: UserRole) => void;
-  setPendingMobile: (mobile: string, purpose?: 'login' | 'register' | 'verify') => void;
   setAuth: (user: User, token: string) => void;
   updateUser: (partial: Partial<User>) => void;
   logout: () => void;
@@ -28,16 +25,14 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
       selectedLanguage: 'en',
       selectedRole: undefined,
-      pendingMobile: '',
-      pendingPurpose: 'login',
 
-      setLanguage: (code: string) => set({ selectedLanguage: code }),
-      setRole: (role: UserRole) => set((state) => ({
-        selectedRole: role,
-        user: state.user ? { ...state.user, role } : null,
-      })),
-      setPendingMobile: (mobile: string, purpose: 'login' | 'register' | 'verify' = 'login') =>
-        set({ pendingMobile: mobile, pendingPurpose: purpose }),
+      setLanguage: (code: string) =>
+        set({ selectedLanguage: code === 'en' || code === 'te' || code === 'hi' ? code : 'en' }),
+      setRole: (role: UserRole) =>
+        set((state) => ({
+          selectedRole: role,
+          user: state.user ? { ...state.user, role } : null,
+        })),
       setAuth: (user: User, token: string) =>
         set({
           user,
@@ -58,24 +53,26 @@ export const useAuthStore = create<AuthState>()(
           user: null,
           token: null,
           isAuthenticated: false,
-          pendingMobile: '',
           selectedRole: undefined,
         }),
     }),
     {
       name: 'raitusevak-auth-storage',
-      storage: createJSONStorage(() => (typeof window !== 'undefined' ? localStorage : {
-        getItem: () => null,
-        setItem: () => {},
-        removeItem: () => {},
-      })),
+      storage: createJSONStorage(() =>
+        typeof window !== 'undefined'
+          ? localStorage
+          : {
+              getItem: () => null,
+              setItem: () => {},
+              removeItem: () => {},
+            }
+      ),
       partialize: (state) => ({
         user: state.user,
         token: state.token,
         isAuthenticated: state.isAuthenticated,
         selectedLanguage: state.selectedLanguage,
         selectedRole: state.selectedRole,
-        pendingMobile: state.pendingMobile,
       }),
     }
   )

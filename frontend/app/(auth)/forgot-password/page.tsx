@@ -1,45 +1,52 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useAuthStore } from "@/store/auth-store";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CheckCircle2 } from "lucide-react";
+import { forgotPasswordSchema, ForgotPasswordValues } from "@/validations";
 import { useTranslation } from "@/hooks/useTranslation";
 import authService from "@/services/auth";
 import AuthPageLayout from "@/components/auth/AuthPageLayout";
 import AuthHeader from "@/components/auth/AuthHeader";
-import MobileNumberInput from "@/components/auth/MobileNumberInput";
+import FormInput from "@/components/auth/FormInput";
 import PrimaryButton from "@/components/auth/PrimaryButton";
 import ErrorMessage from "@/components/auth/ErrorMessage";
 
 export default function ForgotPasswordPage() {
-  const router = useRouter();
   const { t } = useTranslation();
-  const setPendingMobile = useAuthStore((state) => state.setPendingMobile);
-  const [mobile, setMobile] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [devResetToken, setDevResetToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mobile.length !== 10) {
-      setError(t("login.errors.mobileRequired"));
-      return;
-    }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ForgotPasswordValues>({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: "" },
+    mode: "onBlur",
+  });
 
-    setError(null);
+  const onSubmit = async (data: ForgotPasswordValues) => {
+    setApiError(null);
+    setSuccessMessage(null);
+    setDevResetToken(null);
     setIsLoading(true);
 
     try {
-      await authService.sendOtp({ mobile, purpose: "verify" });
-      setPendingMobile(mobile, "verify");
-      router.push("/verify-otp");
+      const res = await authService.requestPasswordReset(data.email);
+      setSuccessMessage(res.message);
+      if (res.devResetToken) {
+        setDevResetToken(res.devResetToken);
+      }
     } catch (err: unknown) {
       const msg =
-        err instanceof Error
-          ? err.message
-          : t("login.errors.serverError");
-      setError(msg);
+        err instanceof Error ? err.message : t("login.errors.serverError");
+      setApiError(msg);
     } finally {
       setIsLoading(false);
     }
@@ -58,47 +65,65 @@ export default function ForgotPasswordPage() {
             brandText={t("common.appName")}
           />
 
-          <ErrorMessage message={error} onDismiss={() => setError(null)} />
-
-          <p className="mb-6 text-xs text-gray-500 sm:text-sm">
-            {t("forgotPassword.desc")}
-          </p>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <MobileNumberInput
-              id="mobile"
-              label={t("login.mobileLabel")}
-              placeholder={t("login.mobilePlaceholder")}
-              value={mobile}
-              onChange={(val) => {
-                setMobile(val);
-                if (error) setError(null);
-              }}
-              error={error && mobile.length !== 10 ? error : undefined}
+          <div className="rounded-3xl border border-[#DCE7D6] bg-white p-6 shadow-sm">
+            <ErrorMessage
+              message={apiError}
+              onDismiss={() => setApiError(null)}
             />
 
-            <div className="mt-4">
-              <PrimaryButton
-                type="submit"
-                isLoading={isLoading}
-                disabled={mobile.length !== 10}
-              >
-                {t("forgotPassword.sendButton")}
-              </PrimaryButton>
-            </div>
-          </form>
-        </div>
+            {successMessage ? (
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-medium text-emerald-900">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#24833A]" />
+                  <span>{successMessage}</span>
+                </div>
 
-        <div className="mt-8 border-t border-[#DCE7D6] pt-4 text-center">
-          <p className="text-xs text-gray-600">
-            {t("forgotPassword.remembered")}{" "}
-            <Link
-              href="/login"
-              className="font-bold text-[#24833A] hover:underline"
-            >
-              {t("forgotPassword.signInLink")}
-            </Link>
-          </p>
+                {devResetToken && (
+                  <Link
+                    href={`/reset-password?token=${encodeURIComponent(devResetToken)}`}
+                    className="flex h-11 w-full items-center justify-center rounded-xl border border-[#24833A] text-xs font-bold text-[#24833A] transition hover:bg-[#EAF4E5]"
+                  >
+                    {t("forgotPassword.openResetPage")}
+                  </Link>
+                )}
+
+                <Link
+                  href="/login"
+                  className="flex h-11 w-full items-center justify-center rounded-xl bg-[#24833A] text-sm font-semibold text-white transition hover:bg-[#1D7031]"
+                >
+                  {t("forgotPassword.backToSignIn")}
+                </Link>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleSubmit(onSubmit)}
+                className="flex flex-col gap-4"
+                noValidate
+              >
+                <FormInput
+                  id="email"
+                  type="email"
+                  label={t("register.emailLabel")}
+                  placeholder={t("register.emailPlaceholder")}
+                  autoComplete="email"
+                  {...register("email")}
+                  error={
+                    errors.email
+                      ? t("register.errors.emailInvalid")
+                      : undefined
+                  }
+                />
+
+                <PrimaryButton
+                  type="submit"
+                  isLoading={isLoading}
+                  loadingText={t("common.loading")}
+                >
+                  {t("forgotPassword.sendLinkButton")}
+                </PrimaryButton>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </AuthPageLayout>

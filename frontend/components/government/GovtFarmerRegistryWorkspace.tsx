@@ -1038,21 +1038,13 @@ export default function GovtFarmerRegistryWorkspace() {
         </div>
       )}
 
-      {/* SINGLE VISIBLE BACK CONTROL HIERARCHY */}
-      {selectedFarmer ? (
+      {/* In-Page Detail Back Control (Top-level back handled by AppHeader) */}
+      {selectedFarmer && (
         <div className="flex items-center justify-between">
           <BackButton
             id="btn-back-to-farmer-registry"
             onClick={() => setSelectedFarmer(null)}
             label={t("govtFarmerRegistry.backToFarmerRegistry") || "Back to Farmer Registry"}
-          />
-        </div>
-      ) : (
-        <div className="flex items-center justify-between">
-          <BackButton
-            id="btn-registry-back-to-dashboard"
-            href="/dashboard"
-            label={t("common.backToDashboard") || "Back to Dashboard"}
           />
         </div>
       )}

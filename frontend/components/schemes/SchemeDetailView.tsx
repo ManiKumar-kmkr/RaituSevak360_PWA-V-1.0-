@@ -28,9 +28,14 @@ import BackButton from "@/components/ui/BackButton";
 interface SchemeDetailViewProps {
   scheme: GovernmentScheme;
   onBack: () => void;
+  showBackButton?: boolean;
 }
 
-export default function SchemeDetailView({ scheme, onBack }: SchemeDetailViewProps) {
+export default function SchemeDetailView({
+  scheme,
+  onBack,
+  showBackButton = true,
+}: SchemeDetailViewProps) {
   const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
 
@@ -69,11 +74,13 @@ export default function SchemeDetailView({ scheme, onBack }: SchemeDetailViewPro
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-28">
       {/* Top Header & Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          onClick={onBack}
-          label={t("schemes.backToSchemes") || "Back to Schemes"}
-        />
+      <div className={`flex items-center ${showBackButton ? "justify-between" : "justify-end"}`}>
+        {showBackButton && (
+          <BackButton
+            onClick={onBack}
+            label={t("schemes.backToSchemes") || "Back to Schemes"}
+          />
+        )}
 
         <button
           type="button"

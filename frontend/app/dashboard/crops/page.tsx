@@ -95,15 +95,6 @@ function FarmerCropsView() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-20">
-      {/* Top Contextual Back Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="btn-crops-back-dashboard"
-          href="/dashboard"
-          label={t("common.backToDashboard") || "Back to Dashboard"}
-        />
-      </div>
-
       {feedbackSuccess && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs font-bold text-[#174D25] flex items-center gap-2">
           <CheckCircle2 size={16} className="text-[#24833A]" />

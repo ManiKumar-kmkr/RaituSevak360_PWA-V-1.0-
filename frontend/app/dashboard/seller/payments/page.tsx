@@ -77,11 +77,6 @@ export default function SellerPaymentsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4 pb-16">
-      {/* Top Back Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton href="/dashboard" label={t("common.backToDashboard") || "Back to Dashboard"} />
-      </div>
-
       {/* Screen Header */}
       <div className="flex items-center justify-between">
         <div>

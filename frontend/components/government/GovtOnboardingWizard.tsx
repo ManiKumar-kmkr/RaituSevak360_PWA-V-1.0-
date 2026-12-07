@@ -366,15 +366,6 @@ export default function GovtOnboardingWizard() {
         </div>
       )}
 
-      {/* SINGLE VISIBLE BACK CONTROL: Back to Dashboard */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="btn-onboarding-back-to-dashboard"
-          href="/dashboard"
-          label={t("common.backToDashboard") || "Back to Dashboard"}
-        />
-      </div>
-
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl bg-white p-5 sm:p-6 border border-gray-200 shadow-2xs">
         <div className="flex items-start gap-4">

@@ -62,14 +62,8 @@ export default function BookingsPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-24">
-      {/* Top Breadcrumb Navigation */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          id="bookings-back-link"
-          href="/dashboard/profile"
-          label="Back to Profile"
-        />
-
+      {/* Top Action Link */}
+      <div className="flex items-center justify-end">
         <Link
           href="/dashboard/machinery"
           className="text-xs font-bold text-[#24833A] hover:underline cursor-pointer"
