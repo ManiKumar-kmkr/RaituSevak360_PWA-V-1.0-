@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import {
-  ArrowLeft,
   MapPin,
   TrendingUp,
   TrendingDown,
@@ -21,7 +20,6 @@ import {
 import { MarketCrop, Mandi } from "@/types/market";
 import { useTranslation } from "@/hooks/useTranslation";
 import marketPriceService from "@/services/market";
-import BackButton from "@/components/ui/BackButton";
 
 interface MarketPriceDetailProps {
   crop: MarketCrop;

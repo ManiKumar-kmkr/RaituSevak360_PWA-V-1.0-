@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
-import { getNavigationForRole } from "@/config/navigation";
+import { getNavigationForRole, isNavItemActive } from "@/config/navigation";
 
 export default function MobileBottomNav() {
   const pathname = usePathname();
@@ -32,11 +32,9 @@ export default function MobileBottomNav() {
       <div className="mx-auto flex h-16 max-w-md items-center justify-around px-2">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = item.exact
-            ? pathname === item.href
-            : pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+          const isActive = isNavItemActive(item, pathname);
 
-          const label = t(item.labelKey);
+          const label = t(item.shortLabelKey || item.labelKey);
 
           return (
             <Link

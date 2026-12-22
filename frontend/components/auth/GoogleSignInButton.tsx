@@ -45,11 +45,11 @@ export default function GoogleSignInButton({
       onClick={handleGoogleLogin}
       disabled={disabled || isLoading}
       className={`
-        flex h-12 w-full items-center justify-center gap-3
-        rounded-xl border border-gray-300 bg-white px-4
-        text-sm font-semibold text-gray-800 shadow-sm
-        transition duration-150 hover:border-gray-400 hover:bg-gray-50
-        active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60
+        flex min-h-[50px] w-full items-center justify-center gap-2.5
+        rounded-xl border-[1.5px] border-[#BDD3BE] bg-white px-5
+        text-[15px] font-bold text-[#0F291A] shadow-[0_2px_10px_rgba(20,83,45,0.05)]
+        transition duration-150 hover:border-[#16A34A] hover:bg-[#F8FAF5]
+        active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-65
         ${className}
       `}
     >

@@ -1,5 +1,8 @@
+export { default as AuthBackground } from './AuthBackground';
 export { default as AuthPageLayout } from './AuthPageLayout';
 export { default as AuthHeader } from './AuthHeader';
+export { default as AuthTabs } from './AuthTabs';
+export { default as BrandLogo } from './BrandLogo';
 export { default as PrimaryButton } from './PrimaryButton';
 export { default as FormInput } from './FormInput';
 export { default as MobileNumberInput } from './MobileNumberInput';

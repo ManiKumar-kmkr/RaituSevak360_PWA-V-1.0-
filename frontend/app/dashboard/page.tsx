@@ -1,49 +1,45 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Sprout,
   TrendingUp,
   BarChart3,
   Building2,
-  CloudSun,
-  Bot,
   User,
   ShieldCheck,
   ChevronRight,
   ArrowLeftRight,
   Store,
   Package,
-  ShoppingBag,
   GraduationCap,
   BookOpen,
   FileText,
   Landmark,
-  Bell,
-  Sparkles,
   Sun,
   MapPin,
+  Users,
   UsersRound,
+  Sparkles,
   TestTube,
   FileSpreadsheet,
   Tractor,
   Trees,
-  Users,
-  CreditCard,
   Megaphone,
   ClipboardList,
   MessageSquare,
 } from "lucide-react";
 
 import { useAuthStore } from "@/store/auth-store";
-import { useSellerStore } from "@/store/seller-store";
 import { useExpertStore } from "@/store/expert-store";
 import { useGrievanceStore } from "@/store/grievance-store";
-import { deriveSellerNotifications, getSellerUnreadCount } from "@/services/seller-notifications";
 import { useTranslation } from "@/hooks/useTranslation";
 import { UserRole } from "@/types";
+import { CurrentWeather } from "@/types/weather";
+import weatherService from "@/services/weather";
 import RoleSwitchModal from "@/components/layout/RoleSwitchModal";
+import SellerDashboardView from "@/components/seller/SellerDashboardView";
 
 interface DashboardTile {
   title: string;
@@ -52,6 +48,7 @@ interface DashboardTile {
   badge: string;
   href?: string;
   disabled?: boolean;
+  iconTone?: "green" | "yellow";
 }
 
 export default function DashboardPage() {
@@ -59,21 +56,77 @@ export default function DashboardPage() {
   const user = useAuthStore((state) => state.user);
   const selectedRole = useAuthStore((state) => state.selectedRole);
 
-  const sellerProducts = useSellerStore((state) => state.products);
-  const sellerOrders = useSellerStore((state) => state.orders);
-  const sellerQuotations = useSellerStore((state) => state.quotations);
-  const sellerBookings = useSellerStore((state) => state.bookings);
-  const sellerVerificationStatus = useSellerStore((state) => state.verificationStatus);
-  const lastRegistrationResult = useSellerStore((state) => state.lastRegistrationResult);
-  const sellerReadNotificationIds = useSellerStore((state) => state.readNotificationIds);
-  const buyLeads = useSellerStore((state) => state.buyLeads);
-
   const expertProfile = useExpertStore((state) => state.profile);
   const expertRequests = useExpertStore((state) => state.requests);
   const expertConsultations = useExpertStore((state) => state.consultations);
   const setExpertAvailability = useExpertStore((state) => state.setAvailability);
 
   const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
+  const [bannerWeather, setBannerWeather] = useState<CurrentWeather | null>(null);
+  const [liveWeatherInfo, setLiveWeatherInfo] = useState<{
+    temperature: number;
+    label: string;
+    locationLabel: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    weatherService
+      .getCurrentWeather()
+      .then((data) => {
+        if (isMounted) setBannerWeather(data);
+      })
+      .catch(() => {
+        // Keep graceful fallback display when offline
+      });
+
+    if (
+      typeof window !== "undefined" &&
+      "geolocation" in navigator &&
+      "permissions" in navigator
+    ) {
+      navigator.permissions
+        .query({ name: "geolocation" as PermissionName })
+        .then((perm) => {
+          if (perm.state !== "granted") return;
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              try {
+                const { latitude, longitude } = pos.coords;
+                const res = await fetch(
+                  `https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(
+                    4
+                  )}&longitude=${longitude.toFixed(4)}&current=temperature_2m,weather_code`
+                );
+                if (!res.ok) return;
+                const payload = await res.json();
+                const temp = payload?.current?.temperature_2m;
+                if (isMounted && typeof temp === "number") {
+                  setLiveWeatherInfo({
+                    temperature: Math.round(temp),
+                    label: "weather.conditions.sunny",
+                    locationLabel: `${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E`,
+                  });
+                }
+              } catch {
+                // Keep non-live weather advisory fallback
+              }
+            },
+            () => {
+              // Permission or location unavailable
+            },
+            { maximumAge: 600000, timeout: 4000 }
+          );
+        })
+        .catch(() => {
+          // Permissions API unavailable
+        });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const activeRole = ((user?.role || selectedRole || "farmer").toLowerCase() as UserRole);
 
@@ -82,29 +135,6 @@ export default function DashboardPage() {
     (c) => c.status === "upcoming" || c.status === "in_progress"
   );
   const nextConsultation = upcomingExpertConsultations[0];
-
-  const sellerUnreadCount = React.useMemo(() => {
-    if (activeRole !== "seller") return 0;
-    const list = deriveSellerNotifications({
-      orders: sellerOrders,
-      quotations: sellerQuotations,
-      bookings: sellerBookings,
-      products: sellerProducts,
-      verificationStatus: sellerVerificationStatus,
-      lastRegistrationResult,
-      readNotificationIds: sellerReadNotificationIds,
-    });
-    return getSellerUnreadCount(list);
-  }, [
-    activeRole,
-    sellerOrders,
-    sellerQuotations,
-    sellerBookings,
-    sellerProducts,
-    sellerVerificationStatus,
-    lastRegistrationResult,
-    sellerReadNotificationIds,
-  ]);
 
   const grievanceTickets = useGrievanceStore((state) => state.tickets);
   const criticalGrievancesCount = React.useMemo(() => {
@@ -152,64 +182,7 @@ export default function DashboardPage() {
   const getRoleTiles = (): DashboardTile[] => {
     switch (activeRole) {
       case "seller":
-        return [
-          {
-            title: t("seller.myProducts"),
-            desc: t("seller.myProductsDesc"),
-            icon: <Package size={22} className="text-[#24833A]" />,
-            badge: `${sellerProducts.filter((p) => p.status === "active").length} Active`,
-            href: "/dashboard/seller/products",
-          },
-          {
-            title: t("seller.buyLeads"),
-            desc: t("seller.buyLeadsDesc"),
-            icon: <TrendingUp size={22} className="text-[#24833A]" />,
-            badge: `${buyLeads.length} Leads`,
-            href: "/dashboard/seller/leads",
-          },
-          {
-            title: t("seller.equipmentRental"),
-            desc: t("seller.equipmentRentalDesc"),
-            icon: <Tractor size={22} className="text-[#24833A]" />,
-            badge: "Fleet Live",
-            href: "/dashboard/seller/equipment",
-          },
-          {
-            title: t("seller.customerOrders"),
-            desc: t("seller.customerOrdersDesc"),
-            icon: <ShoppingBag size={22} className="text-[#24833A]" />,
-            badge: "3 Pending",
-            href: "/dashboard/orders",
-          },
-          {
-            title: t("seller.payments"),
-            desc: t("seller.paymentsDesc"),
-            icon: <CreditCard size={22} className="text-[#24833A]" />,
-            badge: "₹1.48L",
-            href: "/dashboard/seller/payments",
-          },
-          {
-            title: t("seller.customers") || "Customer Profiles",
-            desc: t("seller.customersDesc") || "Farmer buyer directory & order history",
-            icon: <Users size={22} className="text-[#24833A]" />,
-            badge: "Buyer CRM",
-            href: "/dashboard/seller/customers",
-          },
-          {
-            title: t("notifications.sellerTitle") || t("nav.notifications") || "Seller Notifications",
-            desc: t("notifications.sellerSubtitle") || "Orders, buy leads & fleet rental alerts",
-            icon: <Bell size={22} className="text-[#24833A]" />,
-            badge: sellerUnreadCount > 0 ? `${sellerUnreadCount} New` : "All Read",
-            href: "/dashboard/notifications",
-          },
-          {
-            title: t("seller.onboarding.title") || t("seller.onboarding"),
-            desc: t("seller.onboarding.desc") || t("seller.onboardingDesc"),
-            icon: <ShieldCheck size={22} className="text-[#24833A]" />,
-            badge: "KYC Verified",
-            href: "/dashboard/seller/onboarding",
-          },
-        ];
+        return [];
       case "expert":
         return [
           {
@@ -247,13 +220,6 @@ export default function DashboardPage() {
             badge: "Lab NPK",
             href: "/dashboard/soil",
           },
-          {
-            title: t("dashboard.advisorTile"),
-            desc: t("dashboard.advisorTileDesc"),
-            icon: <Bot size={22} className="text-[#24833A]" />,
-            badge: "AI 24/7",
-            href: "/dashboard/ai-advisor",
-          },
         ];
       case "student":
         return [
@@ -270,13 +236,6 @@ export default function DashboardPage() {
             icon: <FileText size={22} className="text-[#24833A]" />,
             badge: t("dashboard.badgeLive"),
             href: "/dashboard/resources",
-          },
-          {
-            title: t("dashboard.advisorTile"),
-            desc: t("dashboard.advisorTileDesc"),
-            icon: <Bot size={22} className="text-[#24833A]" />,
-            badge: "AI 24/7",
-            href: "/dashboard/ai-advisor",
           },
         ];
       case "government":
@@ -348,71 +307,55 @@ export default function DashboardPage() {
         ];
       case "farmer":
       default:
-        // Approved Figma Farmer Quick Services:
-        // Weather, AI Crop, Market Prices, Marketplace, Equipment, Labour, Land, Government Schemes
+        // Farmer Quick Services: exact 6 services arranged in 2-column rectangular mobile-first cards
         return [
           {
-            title: t("dashboard.weatherTile"),
-            desc: t("dashboard.weatherTileDesc"),
-            icon: <CloudSun size={22} className="text-[#24833A]" />,
-            badge: "28°C",
-            href: "/dashboard/weather",
-          },
-          {
-            title: t("dashboard.aiCropTile"),
-            desc: t("dashboard.aiCropTileDesc"),
-            icon: <Bot size={22} className="text-[#24833A]" />,
-            badge: "AI 24/7",
-            href: "/dashboard/ai-advisor",
-          },
-          {
             title: t("dashboard.marketPricesTile"),
-            desc: t("dashboard.marketPricesTileDesc"),
-            icon: <TrendingUp size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeLive"),
+            desc: t("dashboard.farmerShortDesc.marketPrices") || "Daily crop prices.",
+            icon: <TrendingUp size={26} strokeWidth={2.2} />,
+            iconTone: "green",
+            badge: "",
             href: "/dashboard/market-prices",
           },
           {
             title: t("dashboard.marketplaceTile"),
-            desc: t("dashboard.marketplaceTileDesc"),
-            icon: <Store size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeLive"),
+            desc: t("dashboard.farmerShortDesc.marketplace") || "Find farm products.",
+            icon: <Store size={26} strokeWidth={2.2} />,
+            iconTone: "yellow",
+            badge: "",
             href: "/dashboard/marketplace",
           },
           {
             title: t("dashboard.equipmentTile"),
-            desc: t("dashboard.equipmentTileDesc"),
-            icon: <Tractor size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeActive"),
+            desc: t("dashboard.farmerShortDesc.equipment") || "Find machinery.",
+            icon: <Tractor size={26} strokeWidth={2.2} />,
+            iconTone: "yellow",
+            badge: "",
             href: "/dashboard/machinery",
           },
           {
             title: t("dashboard.labourTile"),
-            desc: t("dashboard.labourTileDesc"),
-            icon: <UsersRound size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeActive"),
+            desc: t("dashboard.farmerShortDesc.labour") || "Find farm workers.",
+            icon: <UsersRound size={26} strokeWidth={2.2} />,
+            iconTone: "green",
+            badge: "",
             href: "/dashboard/labour",
           },
           {
             title: t("dashboard.landTile"),
-            desc: t("dashboard.landTileDesc"),
-            icon: <Trees size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeVerified"),
+            desc: t("dashboard.farmerShortDesc.land") || "Find agricultural land.",
+            icon: <Trees size={26} strokeWidth={2.2} />,
+            iconTone: "green",
+            badge: "",
             href: "/dashboard/farm",
           },
           {
             title: t("dashboard.schemesTile"),
-            desc: t("dashboard.schemesTileDesc"),
-            icon: <Landmark size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeActive"),
+            desc: t("dashboard.farmerShortDesc.schemes") || "Explore benefits.",
+            icon: <Landmark size={26} strokeWidth={2.2} />,
+            iconTone: "yellow",
+            badge: "",
             href: "/dashboard/schemes",
-          },
-          {
-            title: t("dashboard.communityTile"),
-            desc: t("dashboard.communityTileDesc"),
-            icon: <Users size={22} className="text-[#24833A]" />,
-            badge: t("dashboard.badgeLive"),
-            href: "/dashboard/community",
           },
         ];
 
@@ -422,41 +365,47 @@ export default function DashboardPage() {
   const tiles = getRoleTiles();
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      {/* Top Banner & Weather Pill */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gradient-to-r from-[#174D25] via-[#24833A] to-[#2E9B45] text-white p-5 rounded-3xl shadow-sm">
-        <div className="flex flex-col gap-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold text-white/90 backdrop-blur-xs w-fit">
-            <Sparkles size={12} className="text-amber-300" />
-            <span>{getDashboardTitle()}</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white mt-1">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5">
+      {/* Top Banner & Weather Pill (Compact mobile-friendly agricultural green banner) */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 bg-gradient-to-r from-[#174D25] via-[#24833A] to-[#2E9B45] text-white p-4 sm:p-5 rounded-2xl sm:rounded-3xl shadow-sm">
+        <div className="flex flex-col gap-0.5">
+          {activeRole !== "farmer" && (
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold text-white/90 backdrop-blur-xs w-fit mb-0.5">
+              <Sparkles size={12} className="text-amber-300" />
+              <span>{getDashboardTitle()}</span>
+            </div>
+          )}
+          <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white leading-snug">
             {t("dashboard.welcome")} {displayName}
           </h1>
-          <p className="text-xs text-white/80 font-medium">
-            {activeRole === "seller"
-              ? "Agricultural Supply & Commercial Procurement Hub"
-              : "RaituSevak360 Smart Agriculture Ecosystem"}
-          </p>
+          {activeRole !== "farmer" && (
+            <p className="text-xs text-white/80 font-medium">
+              {activeRole === "seller"
+                ? t("seller.welcomeSubtitle") || "Connect directly with farmers, equipment owners, and landowners"
+                : "RaituSevak360 Smart Agriculture Ecosystem"}
+            </p>
+          )}
         </div>
 
-        {/* Dynamic Top Banner Pill: Store Active for Seller, Advisory for Expert, Micro-climate for Farmer */}
+        {/* Dynamic Top Banner Pill: Role Switch for Seller, Advisory for Expert, Micro-climate for Farmer */}
         {activeRole === "seller" ? (
-          <Link
-            href="/dashboard/seller/onboarding"
-            className="flex items-center gap-2.5 rounded-2xl bg-white/15 px-3.5 py-2 backdrop-blur-md self-start sm:self-auto border border-white/10 transition hover:bg-white/25 active:scale-95 cursor-pointer"
-            title="View business registration details"
+          <button
+            type="button"
+            onClick={() => setIsSwitchModalOpen(true)}
+            className="flex items-center gap-2.5 rounded-2xl bg-white/15 px-3.5 py-2 backdrop-blur-md self-start sm:self-auto border border-white/15 transition hover:bg-white/25 active:scale-95 cursor-pointer"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400 text-emerald-950 shadow-xs">
-              <Store size={20} />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-white">
+              <ArrowLeftRight size={17} />
             </div>
-            <div className="flex flex-col">
-              <span className="text-sm font-bold leading-tight">Store Active</span>
-              <span className="inline-flex items-center gap-1 text-[10px] text-white/80 font-medium">
-                <MapPin size={10} /> Warangal Yard
+            <div className="flex flex-col text-left">
+              <span className="text-xs font-bold leading-tight text-white">
+                {switchActionLabel}
+              </span>
+              <span className="text-[10px] text-white/80 font-medium">
+                {t("seller.switchHint") || "Switch anytime"}
               </span>
             </div>
-          </Link>
+          </button>
         ) : activeRole === "expert" ? (
           <Link
             href="/dashboard/consultations"
@@ -480,23 +429,35 @@ export default function DashboardPage() {
           <Link
             href="/dashboard/weather"
             className="flex items-center gap-2.5 rounded-2xl bg-white/15 px-3.5 py-2 backdrop-blur-md self-start sm:self-auto border border-white/10 transition hover:bg-white/25 active:scale-95 cursor-pointer"
-            title="View detailed weather forecast"
+            title={t("dashboard.weatherTile") || "View detailed weather forecast"}
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-amber-950 shadow-xs">
               <Sun size={20} className="animate-spin-slow" />
             </div>
             <div className="flex flex-col">
-              <span className="text-sm font-bold leading-tight">28°C • Sunny</span>
+              <span className="text-sm font-bold leading-tight">
+                {liveWeatherInfo
+                  ? `${liveWeatherInfo.temperature}°C • ${t(liveWeatherInfo.label)}`
+                  : bannerWeather
+                  ? `${bannerWeather.temperature}°C • ${t(bannerWeather.conditionLabelKey)}`
+                  : t("dashboard.weatherTile")}
+              </span>
               <span className="inline-flex items-center gap-1 text-[10px] text-white/80 font-medium">
-                <MapPin size={10} /> Amaravati, AP
+                <MapPin size={10} />{" "}
+                {liveWeatherInfo
+                  ? `${liveWeatherInfo.locationLabel} (${t("weather.liveLabel") || "Live"})`
+                  : bannerWeather
+                  ? `${bannerWeather.district}, ${bannerWeather.state}`
+                  : t("dashboard.weatherTileDesc")}
               </span>
             </div>
           </Link>
         )}
       </div>
 
-      {/* User Account & Role Card */}
-      <div className="rounded-3xl border border-[#24833A]/20 bg-white p-4 sm:p-5 shadow-2xs">
+      {/* User Account & Role Card (Hidden on Farmer and Seller Home Dashboards) */}
+      {activeRole !== "farmer" && activeRole !== "seller" && (
+        <div className="rounded-3xl border border-[#24833A]/20 bg-white p-4 sm:p-5 shadow-2xs">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A] shadow-2xs">
@@ -537,9 +498,7 @@ export default function DashboardPage() {
                 {t("dashboard.switchRole")}
               </span>
               <span className="text-[11px] text-gray-500">
-                {activeRole === "farmer"
-                  ? "Looking to sell agricultural produce or inputs? Switch to Seller anytime."
-                  : "Looking for farm advisories, weather & labour? Switch back to Farmer anytime."}
+                Looking for farm advisories, weather & labour? Switch back to Farmer anytime.
               </span>
             </div>
 
@@ -553,7 +512,8 @@ export default function DashboardPage() {
             </button>
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Agriculture Expert Command Center & Action Deck */}
       {activeRole === "expert" && (
@@ -721,80 +681,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Seller Business Summary & Verification Alert */}
-      {activeRole === "seller" && (
-        <div className="flex flex-col gap-3">
-          {/* Verification Status Banner */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-[#F4FBF5] border border-[#24833A]/30 p-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E4F0DD] text-[#24833A]">
-                <ShieldCheck size={20} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-bold text-[#174D25]">
-                    Business Application: Under Verification
-                  </h3>
-                  <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-mono font-bold text-[#174D25]">
-                    {lastRegistrationResult?.registrationId || "RS360-VND-849201"}
-                  </span>
-                </div>
-                <p className="text-[11px] text-gray-500">
-                  Store active in preview mode • Verified badges will be awarded within 24-48h.
-                </p>
-              </div>
-            </div>
-            <Link
-              href="/dashboard/seller/onboarding"
-              className="inline-flex items-center justify-center rounded-xl bg-white border border-[#24833A]/30 px-3 py-1.5 text-xs font-bold text-[#174D25] shadow-2xs hover:bg-[#E4F0DD] transition self-start sm:self-auto"
-            >
-              Track KYC
-            </Link>
-          </div>
-
-          {/* 4 Performance Metric Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-            <Link
-              href="/dashboard/seller/products"
-              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs hover:border-[#24833A]/60 transition"
-            >
-              <span className="text-[11px] font-medium text-gray-500">{t("seller.activeProducts")}</span>
-              <span className="text-lg font-bold text-[#174D25] mt-0.5">
-                {sellerProducts.filter((p) => p.status === "active").length}
-              </span>
-              <span className="text-[10px] text-emerald-600 font-bold mt-1">Live in store</span>
-            </Link>
-
-            <Link
-              href="/dashboard/orders"
-              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs hover:border-[#24833A]/60 transition"
-            >
-              <span className="text-[11px] font-medium text-gray-500">{t("seller.pendingOrders")}</span>
-              <span className="text-lg font-bold text-[#174D25] mt-0.5">3</span>
-              <span className="text-[10px] text-amber-600 font-bold mt-1">Ready to dispatch</span>
-            </Link>
-
-            <Link
-              href="/dashboard/seller/payments"
-              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs hover:border-[#24833A]/60 transition"
-            >
-              <span className="text-[11px] font-medium text-gray-500">{t("seller.totalEarnings")}</span>
-              <span className="text-lg font-bold text-[#24833A] mt-0.5">₹1.48L</span>
-              <span className="text-[10px] text-emerald-600 font-bold mt-1">+18.4% this month</span>
-            </Link>
-
-            <Link
-              href="/dashboard/seller/leads"
-              className="flex flex-col rounded-2xl border border-gray-200 bg-white p-3.5 shadow-2xs hover:border-[#24833A]/60 transition"
-            >
-              <span className="text-[11px] font-medium text-gray-500">{t("seller.availableLeads")}</span>
-              <span className="text-lg font-bold text-[#174D25] mt-0.5">{buyLeads.length}</span>
-              <span className="text-[10px] text-[#24833A] font-bold mt-1">Ready for quote</span>
-            </Link>
-          </div>
-        </div>
-      )}
-
       {/* Government High-Priority Grievance Alert Banner */}
       {(activeRole === "government" || activeRole === "govt") && criticalGrievancesCount > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-rose-50 border border-rose-200 p-3.5 shadow-2xs">
@@ -819,79 +705,123 @@ export default function DashboardPage() {
       )}
 
       {/* Role-Specific Feature Tiles Grid */}
-      <div className="flex flex-col gap-3">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700">
-            {roleTranslated} Quick Services
-          </h2>
-          <span className="text-xs text-[#24833A] font-semibold">Active Hub</span>
-        </div>
+      {activeRole === "seller" ? (
+        <SellerDashboardView />
+      ) : activeRole === "farmer" ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-sm sm:text-base font-bold text-gray-800">
+              {t("dashboard.farmerServicesHeading") || "Quick Services"}
+            </h2>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-          {tiles.map((tile, idx) => {
-            if (tile.disabled || !tile.href) {
+          <div
+            id="farmer-quick-services-grid"
+            className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3 sm:gap-4"
+          >
+            {tiles.map((tile, idx) => {
+              const isYellow = tile.iconTone === "yellow";
               return (
-                <div
+                <Link
                   key={idx}
-                  className="flex items-center justify-between rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 p-4 shadow-2xs select-none"
-                  title="This service is under development and will be connected in a future phase."
-                  aria-disabled="true"
+                  href={tile.href || "/dashboard"}
+                  className="group flex min-h-[144px] sm:min-h-[156px] flex-col items-center justify-center rounded-2xl border border-gray-200/90 bg-white p-3.5 sm:p-4 text-center shadow-2xs transition hover:border-[#24833A]/60 hover:shadow-sm active:scale-[0.98]"
+                >
+                  <div
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition-transform group-hover:scale-105 ${
+                      isYellow
+                        ? "bg-[#FEF7E0] text-[#B45309]"
+                        : "bg-[#EAF7EE] text-[#24833A]"
+                    }`}
+                  >
+                    {tile.icon}
+                  </div>
+                  <h3 className="mt-2.5 text-sm sm:text-base font-bold text-gray-900 leading-snug">
+                    {tile.title}
+                  </h3>
+                  <p className="mt-1 text-xs text-gray-600 leading-snug">
+                    {tile.desc}
+                  </p>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-gray-700">
+              {roleTranslated} Quick Services
+            </h2>
+            <span className="text-xs text-[#24833A] font-semibold">Active Hub</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            {tiles.map((tile, idx) => {
+              if (tile.disabled || !tile.href) {
+                return (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 p-4 shadow-2xs select-none"
+                    title="This service is under development and will be connected in a future phase."
+                    aria-disabled="true"
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-400">
+                        {tile.icon}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-gray-600">
+                            {tile.title}
+                          </h3>
+                          <span className="rounded-full bg-amber-50 border border-amber-200/60 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            {tile.badge}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-gray-400 line-clamp-1">
+                          {tile.desc}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 shrink-0">
+                      Phase 3
+                    </span>
+                  </div>
+                );
+              }
+
+              return (
+                <Link
+                  key={idx}
+                  href={tile.href}
+                  className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs transition hover:border-[#24833A]/60 hover:shadow-xs active:scale-[0.99]"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-400">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F4FBF5] text-[#24833A]">
                       {tile.icon}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold text-gray-600">
+                        <h3 className="text-sm font-bold text-gray-900">
                           {tile.title}
                         </h3>
-                        <span className="rounded-full bg-amber-50 border border-amber-200/60 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                        <span className="rounded-full bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 text-[10px] font-bold text-[#174D25]">
                           {tile.badge}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-gray-400 line-clamp-1">
+                      <p className="mt-0.5 text-xs text-gray-500 line-clamp-1">
                         {tile.desc}
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 shrink-0">
-                    Phase 3
-                  </span>
-                </div>
+                  <ChevronRight size={18} className="text-gray-400 shrink-0" />
+                </Link>
               );
-            }
-
-            return (
-              <Link
-                key={idx}
-                href={tile.href}
-                className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs transition hover:border-[#24833A]/60 hover:shadow-xs active:scale-[0.99]"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#F4FBF5] text-[#24833A]">
-                    {tile.icon}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-gray-900">
-                        {tile.title}
-                      </h3>
-                      <span className="rounded-full bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 text-[10px] font-bold text-[#174D25]">
-                        {tile.badge}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-gray-500 line-clamp-1">
-                      {tile.desc}
-                    </p>
-                  </div>
-                </div>
-                <ChevronRight size={18} className="text-gray-400 shrink-0" />
-              </Link>
-            );
-          })}
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Reusable Role Switch Modal */}
       <RoleSwitchModal

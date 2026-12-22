@@ -2,7 +2,6 @@
 
 import React from 'react';
 import {
-  ArrowLeft,
   AlertTriangle,
   ShieldAlert,
   Clock,
@@ -15,7 +14,6 @@ import {
 } from 'lucide-react';
 import { SevereWeatherAlertData } from '../../types/weather';
 import { useTranslation } from '../../hooks/useTranslation';
-import BackButton from '@/components/ui/BackButton';
 
 interface SevereWeatherAlertProps {
   alerts: SevereWeatherAlertData[];
@@ -50,19 +48,6 @@ export default function SevereWeatherAlert({
 
   return (
     <div id="weather-view-alerts" className="flex flex-col gap-5 w-full">
-      {/* Header bar with Back button */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          onClick={onBackToOverview}
-          label={t('weather.alert.backToOverview')}
-        />
-
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEE2E2] px-3 py-1 text-xs font-bold text-[#B91C1C] border border-[#FECACA]">
-          <AlertTriangle size={13} className="text-[#DC2626] animate-pulse" />
-          <span>{t('weather.alert.critical')}</span>
-        </span>
-      </div>
-
       {/* 1. SEVERE WARNING HERO BANNER (Option A: High Contrast Light Red Danger Card) */}
       <div className="relative overflow-hidden rounded-3xl border-2 border-[#FCA5A5] bg-[#FFF1F2] p-6 sm:p-7 shadow-sm">
         <div className="flex items-start gap-4">

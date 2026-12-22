@@ -74,6 +74,7 @@ describe("Farmer Community Module - Services & Data Integrity", () => {
     expect(tips.length).toBeGreaterThan(0);
     tips.forEach((p) => expect(p.category).toBe("tips"));
 
+
     // Questions
     const questions = communityService.filterPosts(INITIAL_COMMUNITY_POSTS, {
       category: "questions",
@@ -121,7 +122,7 @@ describe("Farmer Community Module - Services & Data Integrity", () => {
       expect(p.category).toBe("market-talk");
       expect(
         p.content.toLowerCase().includes("chilli") ||
-          p.tags?.some((t) => t.toLowerCase().includes("chilli"))
+        p.tags?.some((t) => t.toLowerCase().includes("chilli"))
       ).toBe(true);
     });
 
@@ -154,6 +155,7 @@ describe("Farmer Community - Zustand Store & User Interactions", () => {
       category: "tips",
       imageUrl: "https://example.com/maize-trap.jpg",
     };
+
 
     const created = useCommunityStore.getState().addPost(newPostInput, {
       id: "my-farmer-id",

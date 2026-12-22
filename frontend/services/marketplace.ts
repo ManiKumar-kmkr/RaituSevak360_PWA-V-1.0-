@@ -1,10 +1,9 @@
 /**
- * Marketplace & Equipment Frontend Service Abstraction
- * 
- * NOTE FOR BACKEND TEAM:
- * This service currently provides development & realistic agricultural input data.
- * When real backend endpoints are ready, connect the API endpoints inside
- * the async methods below without modifying the UI layer.
+ * Marketplace & Equipment Frontend Discovery Service
+ *
+ * Combines real provider listings from useSellerStore with explicit
+ * development-only sample fixtures (never shown in production unless populated
+ * by real provider/backend records).
  */
 
 import {
@@ -12,17 +11,87 @@ import {
   ProductCategory,
   EquipmentItem,
   EquipmentCategory,
-  EquipmentBooking,
 } from "@/types/marketplace";
 import { SellerProduct, SellerEquipment } from "@/types/seller";
 import { useSellerStore } from "@/store/seller-store";
+import {
+  LocationFilterCriteria,
+  GeoCoordinates,
+  filterByLocation,
+  sortByProximity,
+} from "@/lib/locations";
+import { normalizeIndianPhone } from "@/lib/contact";
+import { resolveListingImage } from "@/lib/listing-images";
+
+export const DEV_SAMPLES_ENABLED =
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PUBLIC_ENABLE_SAMPLE_LISTINGS !== "false";
+
+function parseLocationParts(rawLocation?: string): {
+  state?: string;
+  district?: string;
+  mandal?: string;
+  village?: string;
+} {
+  if (!rawLocation) return {};
+  const parts = rawLocation
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length >= 4) {
+    return {
+      village: parts[0],
+      mandal: parts[1],
+      district: parts[2],
+      state: parts[3],
+    };
+  }
+  if (parts.length === 3) {
+    const thirdLower = parts[2].toLowerCase();
+    if (thirdLower === "telangana" || thirdLower === "andhra pradesh") {
+      return {
+        mandal: parts[0],
+        district: parts[1],
+        state: parts[2],
+      };
+    }
+    return {
+      village: parts[0],
+      mandal: parts[1],
+      district: parts[2],
+      state: "Telangana",
+    };
+  }
+  if (parts.length === 2) {
+    const secondLower = parts[1].toLowerCase();
+    if (secondLower === "telangana" || secondLower === "andhra pradesh") {
+      return {
+        district: parts[0],
+        mandal: parts[0],
+        state: parts[1],
+      };
+    }
+    return {
+      mandal: parts[0],
+      district: parts[1],
+      state: "Telangana",
+    };
+  }
+  return {
+    district: parts[0],
+    mandal: parts[0],
+    state: "Telangana",
+  };
+}
 
 /**
- * Safely maps an active SellerProduct to the MarketplaceProduct schema.
+ * Safely maps an active SellerProduct into a MarketplaceProduct discovery item.
  */
 export function mapSellerProductToMarketplace(
   sp: SellerProduct,
-  storeName?: string
+  storeName?: string,
+  sellerPhone?: string
 ): MarketplaceProduct {
   const categoryMap: Record<string, MarketplaceProduct["category"]> = {
     seeds: "seeds",
@@ -40,33 +109,66 @@ export function mapSellerProductToMarketplace(
 
   const rawCat = (sp.category || "").toLowerCase().trim();
   const category: MarketplaceProduct["category"] = categoryMap[rawCat] || "tools";
+  const loc = parseLocationParts(sp.location);
+  const resolvedState = sp.state || loc.state || "Telangana";
+  const resolvedDistrict = sp.district || loc.district || "Warangal";
+  const resolvedMandal = sp.mandal || loc.mandal || resolvedDistrict;
+  const resolvedVillage = sp.village || loc.village;
+  const validPhone =
+    normalizeIndianPhone(sp.contactPhone) ||
+    normalizeIndianPhone(sellerPhone) ||
+    undefined;
+  const validWhatsapp =
+    normalizeIndianPhone(sp.whatsappPhone) || validPhone;
+  const resolvedImage = resolveListingImage(
+    sp.imageUrl,
+    "product",
+    category,
+    sp.name
+  );
 
   return {
     id: sp.id,
     name: sp.name,
     category,
-    image: sp.imageUrl || "/images/marketplace/rice-seeds.svg",
+    image: resolvedImage.src || "/images/listings/seeds.svg",
+    images: resolvedImage.src ? [resolvedImage.src] : undefined,
+    isIllustrativeImage: resolvedImage.isIllustrative,
     price: sp.price,
-    mrp: Math.round(sp.price * 1.15),
     unit: sp.unit || "unit",
-    rating: 4.8,
-    reviewCount: 24,
+    negotiable: true,
+    quantityAvailable:
+      sp.stock > 0 ? `${sp.stock} ${sp.unit || "units"}` : undefined,
     stock: Math.max(0, sp.stock),
-    seller: storeName || "Verified Agri Seller",
-    sellerLocation: sp.location || "Telangana Hub",
-    badge: (sp.tags && sp.tags.length > 0 && sp.tags[0]) || "Verified Seller",
+    brandOrVariety: sp.brand || sp.subCategory || undefined,
+    seller: sp.sellerName || storeName || "Agri Input Seller",
+    sellerLocation:
+      [resolvedVillage, resolvedMandal, resolvedDistrict, resolvedState]
+        .filter(Boolean)
+        .join(", ") ||
+      sp.location ||
+      "Telangana",
+    state: resolvedState,
+    district: resolvedDistrict,
+    mandal: resolvedMandal,
+    village: resolvedVillage,
+    available: sp.status === "active" && sp.stock > 0,
+    deliveryArrangement: sp.isAvailableForDelivery
+      ? "Local pickup or delivery discussed directly with seller"
+      : "Direct store pickup",
     description: sp.description || sp.name,
     specifications: {
-      "Category": sp.category,
-      "Sub-Category": sp.subCategory || "General",
-      "Minimum Order (MOQ)": `${sp.moq || 1} ${sp.unit || "unit"}`,
-      "Delivery Option": sp.isAvailableForDelivery
-        ? "Doorstep Delivery Available"
-        : "Store Pickup Only",
-      "Store Location": sp.location || "Local Agri Mandi",
-      ...(sp.tags && sp.tags.length > 0 ? { "Tags": sp.tags.join(", ") } : {}),
+      Category: sp.category,
+      "Brand / Variety": sp.brand || sp.subCategory || "Not Provided",
+      Arrangement: sp.isAvailableForDelivery
+        ? "Pickup / Delivery via seller agreement"
+        : "Seller Store Pickup",
     },
-    featured: false,
+    contactPhone: validPhone,
+    whatsappPhone: validWhatsapp,
+    lastUpdated: sp.updatedAt ? sp.updatedAt.slice(0, 10) : "2026-10-04",
+    isRegulated: category === "pesticides",
+    isSample: Boolean(sp.isSample),
   };
 }
 
@@ -75,198 +177,236 @@ export const SAMPLE_PRODUCTS: MarketplaceProduct[] = [
     id: "prod_1",
     name: "Hybrid Rice Seeds (IR-64)",
     category: "seeds",
-    image: "/images/marketplace/rice-seeds.svg",
+    image: "/images/listings/seeds.svg",
+    isIllustrativeImage: true,
     price: 1150,
-    mrp: 1350,
     unit: "25kg bag",
-    rating: 4.8,
-    reviewCount: 142,
+    negotiable: true,
+    quantityAvailable: "85 bags",
     stock: 85,
-    seller: "Sri Krishna Agri Inputs",
-    sellerLocation: "Warangal Mandi Road",
-    badge: "Certified Seed",
+    brandOrVariety: "IR-64 Semi-Dwarf",
+    seller: "Sample Agri Input Centre",
+    sellerLocation: "Narsampet, Warangal, Telangana",
+    state: "Telangana",
+    district: "Warangal",
+    mandal: "Narsampet",
+    village: "Narsampet",
+    coordinates: { lat: 17.9283, lng: 79.8944 },
+    available: true,
+    deliveryArrangement: "Direct shop pickup or transport on buyer discussion",
     description:
-      "High-yielding semi-dwarf rice variety with excellent grain quality, 120-125 days maturity duration, and strong tolerance against bacterial blight.",
+      "Semi-dwarf rice seed variety with 120-125 days maturity duration suitable for irrigated paddy cultivation.",
     specifications: {
-      "Germination Rate": "Min 85%",
-      "Physical Purity": "98%",
       "Crop Duration": "120 - 125 Days",
-      "Seed Rate": "20 - 25 kg / Acre",
-      "Certification": "State Seed Certification Agency",
+      "Indicative Seed Rate": "20 - 25 kg / Acre",
+      Packaging: "25 kg sealed bag",
     },
-    featured: true,
+    lastUpdated: "2026-12-10",
+    isSample: true,
   },
   {
     id: "prod_2",
-    name: "BPH Resistant Paddy Seeds (BPT 5204)",
+    name: "Samba Mahsuri Paddy Seeds (BPT 5204)",
     category: "seeds",
-    image: "/images/marketplace/bpt-seeds.svg",
+    image: "/images/listings/seeds.svg",
+    isIllustrativeImage: true,
     price: 1250,
-    mrp: 1450,
     unit: "25kg bag",
-    rating: 4.9,
-    reviewCount: 210,
+    negotiable: false,
+    quantityAvailable: "50 bags",
     stock: 50,
-    seller: "Sri Krishna Agri Inputs",
-    sellerLocation: "Warangal Hub",
-    badge: "BPH Resistant",
+    brandOrVariety: "BPT 5204 (Samba Mahsuri)",
+    seller: "Sample Seed Depot",
+    sellerLocation: "Hanamkonda, Telangana",
+    state: "Telangana",
+    district: "Hanamkonda",
+    mandal: "Hanamkonda",
+    village: "Hanamkonda",
+    coordinates: { lat: 18.0072, lng: 79.5584 },
+    available: true,
+    deliveryArrangement: "Store pickup at Hanamkonda mandi yard",
     description:
-      "Premium quality Samba Mahsuri (BPT 5204) foundation rice seeds treated for Brown Planthopper resistance and uniform tillering.",
+      "Fine-grain Samba Mahsuri paddy seeds suitable for Kharif sowing across Telangana districts.",
     specifications: {
-      "Germination Rate": "Min 90%",
-      "Physical Purity": "99%",
       "Crop Duration": "145 - 150 Days",
-      "Cooking Quality": "Super Fine Grain",
-      "Certification": "ANGRAU Verified",
+      "Grain Type": "Fine grain",
     },
-    featured: true,
+    lastUpdated: "2026-12-10",
+    isSample: true,
   },
   {
     id: "prod_3",
-    name: "Organic NPK Fertilizer (Granular)",
+    name: "Organic NPK Granular Manure",
     category: "fertilizer",
-    image: "/images/marketplace/npk-fertilizer.svg",
+    image: "/images/listings/fertilizer.svg",
+    isIllustrativeImage: true,
     price: 850,
-    mrp: 999,
     unit: "50kg bag",
-    rating: 4.7,
-    reviewCount: 95,
+    negotiable: true,
+    quantityAvailable: "120 bags",
     stock: 120,
-    seller: "Green Earth Farm Solutions",
-    sellerLocation: "Narsampet",
-    badge: "100% Organic",
+    brandOrVariety: "Organic Granular 8:8:8",
+    seller: "Sample Bio-Fertilizer Store",
+    sellerLocation: "Narsampet, Warangal, Telangana",
+    state: "Telangana",
+    district: "Warangal",
+    mandal: "Narsampet",
+    coordinates: { lat: 17.9283, lng: 79.8944 },
+    available: true,
+    deliveryArrangement: "Farm gate drop for 10+ bags by arrangement",
     description:
-      "Balanced organic NPK formula enriched with beneficial microbes, mycorrhiza, and bio-potash to restore soil organic carbon.",
+      "Granular organic manure blend for basal application and soil organic matter enrichment.",
     specifications: {
-      "NPK Ratio": "8:8:8 Bio-Organic",
-      "Organic Matter": "Min 40%",
-      "Moisture Content": "Max 15%",
-      "Form": "Slow-release Granules",
-      "Application": "Basal / Top dressing",
+      Form: "Slow-release granules",
+      Application: "Basal / Top dressing",
     },
-    featured: true,
+    lastUpdated: "2026-12-08",
+    isSample: true,
   },
   {
     id: "prod_4",
-    name: "Organic Vermicompost Soil Conditioner",
+    name: "Vermicompost Soil Conditioner",
     category: "fertilizer",
-    image: "/images/marketplace/vermicompost.svg",
+    image: "/images/listings/fertilizer.svg",
+    isIllustrativeImage: true,
     price: 450,
-    mrp: 550,
     unit: "50kg bag",
-    rating: 4.6,
-    reviewCount: 68,
+    negotiable: true,
+    quantityAvailable: "200 bags",
     stock: 200,
-    seller: "Green Earth Farm Solutions",
-    sellerLocation: "Mulugu Cluster",
-    badge: "Organic Certified",
+    brandOrVariety: "Composted Earthworm Humus",
+    seller: "Sample Compost Cooperative",
+    sellerLocation: "Mulugu, Telangana",
+    state: "Telangana",
+    district: "Mulugu",
+    mandal: "Mulugu",
+    coordinates: { lat: 18.1912, lng: 79.9412 },
+    available: true,
+    deliveryArrangement: "Pickup at cooperative yard",
     description:
-      "Eisenia fetida earthworm vermicompost rich in humus, humic acid, and plant growth promoting auxins. Boosts water retention in red & black soils.",
+      "Composted organic soil conditioner supporting moisture retention in red and black soils.",
     specifications: {
-      "Nitrogen (N)": "1.5 - 2.0%",
-      "Phosphorus (P)": "1.0 - 1.5%",
-      "Potassium (K)": "1.5 - 2.2%",
-      "C:N Ratio": "15:1",
-      "pH Range": "6.8 - 7.5",
+      "Moisture Range": "15 - 25%",
+      Packaging: "50 kg woven sack",
     },
-    featured: false,
+    lastUpdated: "2026-12-05",
+    isSample: true,
   },
   {
     id: "prod_5",
-    name: "Crop Sprayer Pump (16L Battery Powered)",
+    name: "16L Battery Knapsack Sprayer Pump",
     category: "tools",
-    image: "/images/marketplace/sprayer-pump.svg",
+    image: "/images/listings/sprayer-tools.svg",
+    isIllustrativeImage: true,
     price: 2450,
-    mrp: 3100,
     unit: "1 Unit",
-    rating: 4.8,
-    reviewCount: 184,
+    negotiable: false,
+    quantityAvailable: "35 units",
     stock: 35,
-    seller: "Kisan Tools & Machinery Co.",
-    sellerLocation: "Hanamkonda",
-    badge: "1-Yr Warranty",
+    brandOrVariety: "12V 12Ah Dual-Motor",
+    seller: "Sample Farm Tools Depot",
+    sellerLocation: "Kazipet, Hanamkonda, Telangana",
+    state: "Telangana",
+    district: "Hanamkonda",
+    mandal: "Kazipet",
+    coordinates: { lat: 17.9784, lng: 79.5122 },
+    available: true,
+    deliveryArrangement: "Direct inspection and pickup at Kazipet shop",
     description:
-      "12V 12Ah rechargeable dual-motor knapsack sprayer with adjustable brass nozzles, stainless steel telescopic lance, and ergonomic shoulder straps.",
+      "16-litre battery-powered knapsack sprayer with stainless telescopic lance and brass nozzles.",
     specifications: {
       "Tank Capacity": "16 Litres",
-      "Battery": "12V 12Ah Lead-Acid / Li-Ion",
-      "Working Pressure": "0.2 - 0.45 MPa",
-      "Discharge Rate": "3.1 Litres/min",
-      "Working Hours": "Up to 6-8 hours on full charge",
+      Battery: "12V 12Ah rechargeable",
     },
-    featured: true,
+    lastUpdated: "2026-12-11",
+    isSample: true,
   },
   {
     id: "prod_6",
-    name: "Premium Harvesting Tool & Pruner Set",
+    name: "Harvesting Sickle & Pruner Tool Set",
     category: "tools",
-    image: "/images/marketplace/harvesting-tool.svg",
+    image: "/images/listings/sprayer-tools.svg",
+    isIllustrativeImage: true,
     price: 680,
-    mrp: 850,
     unit: "Set of 3",
-    rating: 4.5,
-    reviewCount: 42,
+    negotiable: false,
+    quantityAvailable: "75 sets",
     stock: 75,
-    seller: "Kisan Tools & Machinery Co.",
-    sellerLocation: "Warangal",
-    badge: "High Carbon Steel",
+    brandOrVariety: "High-Carbon Steel Set",
+    seller: "Sample Farm Tools Depot",
+    sellerLocation: "Tenali, Guntur, Andhra Pradesh",
+    state: "Andhra Pradesh",
+    district: "Guntur",
+    mandal: "Tenali",
+    coordinates: { lat: 16.2428, lng: 80.6442 },
+    available: true,
+    deliveryArrangement: "Shop collection",
     description:
-      "Serrated stainless steel sickle, heavy-duty bypass hand pruner, and hedge shears with anti-slip rubberized grips for effortless harvesting.",
+      "Serrated harvesting sickle, bypass pruner, and hedge shears with cushioned grip handles.",
     specifications: {
-      "Blade Material": "SK-5 High Carbon Tempered Steel",
-      "Handle": "Ergonomic shock-absorbing TPR",
-      "Cutting Capacity": "Up to 25mm diameter branches",
-      "Rust Resistance": "Teflon coated blade",
+      Material: "Tempered carbon steel blade",
     },
-    featured: false,
+    lastUpdated: "2026-12-06",
+    isSample: true,
   },
   {
     id: "prod_7",
-    name: "Pure Neem Oil Bio-Pesticide (10,000 PPM)",
+    name: "Cold-Pressed Neem Oil Crop Protectant",
     category: "pesticides",
-    image: "/images/marketplace/neem-oil.svg",
+    image: "/images/listings/crop-care.svg",
+    isIllustrativeImage: true,
     price: 620,
-    mrp: 750,
     unit: "1 Litre",
-    rating: 4.7,
-    reviewCount: 77,
+    negotiable: false,
+    quantityAvailable: "60 bottles",
     stock: 60,
-    seller: "BioAgri Protections",
-    sellerLocation: "Khammam",
-    badge: "Eco-Friendly",
+    brandOrVariety: "Azadirachtin 10,000 PPM",
+    seller: "Sample Crop Protection Center",
+    sellerLocation: "Khammam, Telangana",
+    state: "Telangana",
+    district: "Khammam",
+    mandal: "Khammam",
+    coordinates: { lat: 17.2473, lng: 80.1514 },
+    available: true,
+    deliveryArrangement: "Licensed counter pickup with usage label check",
     description:
-      "Cold-pressed Azadirachtin 10,000 PPM botanical concentrate for effective control of sucking pests, whitefly, aphids, bollworms, and fungal mildew.",
+      "Botanical Azadirachtin formulation for sucking pest management. Follow label dosage and agricultural safety guidance.",
     specifications: {
-      "Active Ingredient": "Azadirachtin 1% (10,000 PPM)",
-      "Target Pests": "Whiteflies, Thrips, Aphids, Mites, Pod Borers",
-      "Dosage": "2.5 - 3 ml per Litre of water",
-      "Pre-Harvest Interval": "0 Days (Residue Free)",
+      "Active Content": "Azadirachtin 10,000 PPM",
+      "Standard Unit": "1 Litre sealed bottle",
     },
-    featured: false,
+    lastUpdated: "2026-12-09",
+    isSample: true,
+    isRegulated: true,
   },
   {
     id: "prod_8",
-    name: "Mahindra 575 DI Tractor (Day Rental)",
+    name: "4-Row Manual Paddy Drum Seeder",
     category: "machinery",
-    image: "/images/marketplace/tractor-rental.svg",
-    price: 1800,
-    mrp: 2000,
-    unit: "1 Day Rental",
-    rating: 4.9,
-    reviewCount: 112,
-    stock: 8,
-    seller: "Ramesh Equipment Hub",
-    sellerLocation: "Narsampet Rural CHC",
-    badge: "CHC Verified",
+    image: "/images/listings/tractor.svg",
+    isIllustrativeImage: true,
+    price: 4200,
+    unit: "1 Unit",
+    negotiable: true,
+    quantityAvailable: "6 units",
+    stock: 6,
+    brandOrVariety: "Heavy Polymer 4-Row",
+    seller: "Sample Agro Engineering Works",
+    sellerLocation: "Miryalaguda, Nalgonda, Telangana",
+    state: "Telangana",
+    district: "Nalgonda",
+    mandal: "Miryalaguda",
+    coordinates: { lat: 16.874, lng: 79.566 },
+    available: true,
+    deliveryArrangement: "Workshop pickup or local tempo arrangement",
     description:
-      "45 HP fuel-efficient Mahindra 575 DI tractor available for day hire. Suitable for ploughing, rotavating, puddling, and crop haulage.",
+      "Lightweight direct-seeding paddy drum seeder designed for wet-field row sowing.",
     specifications: {
-      "Horsepower": "45 HP",
-      "Operator": "Available on request (+₹400/day)",
-      "Fuel Policy": "Delivered with full tank, return full",
-      "Implements": "Cultivator / Rotavator attachments available",
+      Rows: "4-Row spacing",
+      Operation: "Manual pull-type",
     },
-    featured: true,
+    lastUpdated: "2026-12-04",
+    isSample: true,
   },
 ];
 
@@ -275,155 +415,220 @@ export const SAMPLE_EQUIPMENT: EquipmentItem[] = [
     id: "eq_1",
     name: "Mahindra 575 DI Tractor (45 HP)",
     category: "tractor",
-    image: "/images/marketplace/tractor.svg",
+    image: "/images/listings/tractor.svg",
+    isIllustrativeImage: true,
+    brand: "Mahindra",
+    model: "575 DI",
+    horsepowerOrCapacity: "45 HP",
+    condition: "Good Running Condition",
+    suitableWork: "Ploughing, rotavating, puddling, crop haulage",
     dailyRate: 1800,
     hourlyRate: 350,
-    owner: "Ramesh Equipment Hub",
-    location: "Narsampet (4 km away)",
-    distanceKm: 4,
-    rating: 4.9,
-    reviewCount: 88,
+    owner: "Sample Tractor Provider",
+    location: "Narsampet, Warangal, Telangana",
+    state: "Telangana",
+    district: "Warangal",
+    mandal: "Narsampet",
+    village: "Narsampet",
+    coordinates: { lat: 17.9283, lng: 79.8944 },
     available: true,
     operatorIncluded: true,
     fuelIncluded: false,
+    transportationIncluded: false,
+    minimumRentalDuration: "4 Hours",
+    description:
+      "45 HP 2WD tractor with cultivator attachment suitable for medium field tillage and local farm transport.",
     specs: {
-      "Engine Power": "45 HP @ 1900 RPM",
-      "Drive": "2WD High Lug Tyres",
-      "PTO Speed": "540 RPM",
-      "Attachments Included": "9-Tyne Cultivator, 2-Disc Plough",
+      "Engine Power": "45 HP",
+      Drive: "2WD",
+      PTO: "540 RPM",
     },
+    lastUpdated: "2026-12-12",
+    isSample: true,
   },
   {
     id: "eq_2",
-    name: "John Deere 5050 D 4WD Tractor",
+    name: "John Deere 5050 D 4WD Tractor (50 HP)",
     category: "tractor",
-    image: "/images/marketplace/john-deere.svg",
+    image: "/images/listings/tractor.svg",
+    isIllustrativeImage: true,
+    brand: "John Deere",
+    model: "5050 D 4WD",
+    horsepowerOrCapacity: "50 HP",
+    condition: "Well Maintained",
+    suitableWork: "Wet puddling, deep tillage, heavy trailer work",
     dailyRate: 2200,
     hourlyRate: 420,
-    owner: "Kisan CHC Center",
-    location: "Warangal Rural (8 km away)",
-    distanceKm: 8,
-    rating: 4.8,
-    reviewCount: 64,
+    owner: "Sample Agro Equipment Fleet",
+    location: "Warangal Rural, Warangal, Telangana",
+    state: "Telangana",
+    district: "Warangal",
+    mandal: "Warangal Rural",
+    coordinates: { lat: 17.9689, lng: 79.5941 },
     available: true,
     operatorIncluded: true,
     fuelIncluded: false,
+    transportationIncluded: false,
+    minimumRentalDuration: "Half Day (4 Hours)",
+    description:
+      "4WD 50 HP utility tractor suited for wet paddy fields and heavy soil tillage.",
     specs: {
-      "Engine Power": "50 HP Turbocharged",
-      "Drive": "4WD Wet-field capable",
-      "Hydraulics": "1600 kg Lift Capacity",
-      "Suitable Tasks": "Heavy puddling, deep subsoiling, haulage",
+      "Engine Power": "50 HP",
+      Drive: "4WD",
+      "Lift Capacity": "1600 kg",
     },
+    lastUpdated: "2026-12-10",
+    isSample: true,
   },
   {
     id: "eq_3",
-    name: "Multi-Crop Combine Harvester (Track Type)",
+    name: "Track-Type Multi-Crop Combine Harvester",
     category: "harvester",
-    image: "/images/marketplace/harvester.svg",
+    image: "/images/listings/harvester.svg",
+    isIllustrativeImage: true,
+    brand: "Standard / Track Combine",
+    model: "7.5 ft Crawler",
+    horsepowerOrCapacity: "7.5 ft cutter / 1400L tank",
+    condition: "Field Ready",
+    suitableWork: "Paddy, wheat, maize, soybean harvesting",
     dailyRate: 6500,
     hourlyRate: 1200,
-    owner: "Telangana Agri Machinery Syndicate",
-    location: "Mulugu Road (12 km away)",
-    distanceKm: 12,
-    rating: 4.9,
-    reviewCount: 45,
+    perAcreRate: 2200,
+    owner: "Sample Harvester Syndicate",
+    location: "Mulugu, Telangana",
+    state: "Telangana",
+    district: "Mulugu",
+    mandal: "Mulugu",
+    coordinates: { lat: 18.1912, lng: 79.9412 },
     available: true,
     operatorIncluded: true,
     fuelIncluded: true,
+    transportationIncluded: true,
+    minimumRentalDuration: "1 Acre / Half Day",
+    description:
+      "Rubber crawler track combine harvester suited for wet paddy harvesting with operator included.",
     specs: {
-      "Crops Handled": "Paddy, Wheat, Maize, Soybean",
-      "Cutter Bar Width": "7.5 Feet",
-      "Track Type": "Rubber crawler for wet paddy fields",
-      "Grain Tank Capacity": "1400 Litres",
+      "Crops Handled": "Paddy, Maize, Soybean",
+      "Cutter Width": "7.5 Feet",
     },
+    lastUpdated: "2026-12-11",
+    isSample: true,
   },
   {
     id: "eq_4",
-    name: "10L Smart Agriculture Drone Sprayer",
+    name: "10L Agricultural Spraying Drone",
     category: "sprayer",
-    image: "/images/marketplace/drone.svg",
+    image: "/images/listings/drone-sprayer.svg",
+    isIllustrativeImage: true,
+    brand: "Agri Spray Drone",
+    model: "10L Hexacopter",
+    horsepowerOrCapacity: "10 Litres tank",
+    condition: "Ready for Field Dispatch",
+    suitableWork: "Foliar nutrient and crop-protection spraying",
     dailyRate: 2800,
     hourlyRate: 500,
-    owner: "RaituSevak Precision Drone Fleet",
-    location: "CHC Warangal (5 km away)",
-    distanceKm: 5,
-    rating: 4.9,
-    reviewCount: 130,
+    perAcreRate: 450,
+    owner: "Sample Drone Services",
+    location: "Hanamkonda, Telangana",
+    state: "Telangana",
+    district: "Hanamkonda",
+    mandal: "Hanamkonda",
+    coordinates: { lat: 18.0072, lng: 79.5584 },
     available: true,
     operatorIncluded: true,
     fuelIncluded: true,
+    transportationIncluded: false,
+    minimumRentalDuration: "2 Acres",
+    description:
+      "10-litre precision battery spraying drone operated with accompanying operator for uniform crop spraying.",
     specs: {
       "Tank Capacity": "10 Litres",
-      "Spray Width": "4 - 5 Metres",
-      "Coverage": "1 Acre in 7 minutes",
-      "Pilot": "DGCA Certified Remote Pilot Included",
+      "Spray Swath": "4 - 5 Metres",
     },
+    lastUpdated: "2026-12-09",
+    isSample: true,
   },
   {
     id: "eq_5",
-    name: "Heavy-Duty Rotavator / Rotary Tiller (6 Feet)",
+    name: "6-Feet Rotary Tiller / Rotavator",
     category: "implement",
-    image: "/images/marketplace/rotavator.svg",
+    image: "/images/listings/rotavator.svg",
+    isIllustrativeImage: true,
+    brand: "Field Implement",
+    model: "6 ft 48-Blade",
+    horsepowerOrCapacity: "Requires 40+ HP Tractor",
+    condition: "Good",
+    suitableWork: "Seedbed preparation, stubble incorporation",
     dailyRate: 850,
     hourlyRate: 150,
-    owner: "Balaji Agro Rentals",
-    location: "Parkal (15 km away)",
-    distanceKm: 15,
-    rating: 4.7,
-    reviewCount: 38,
+    owner: "Sample Agro Rentals",
+    location: "Parkal, Warangal, Telangana",
+    state: "Telangana",
+    district: "Warangal",
+    mandal: "Parkal",
+    coordinates: { lat: 18.198, lng: 79.702 },
     available: true,
     operatorIncluded: false,
     fuelIncluded: false,
+    transportationIncluded: false,
+    minimumRentalDuration: "1 Day",
+    description:
+      "Heavy-duty 48-blade rotary tiller implement available on daily or hourly basis (tractor not included).",
     specs: {
-      "Tillage Width": "6 Feet (180 cm)",
-      "Blades": "48 Boron Steel L-Type Blades",
-      "Required Tractor HP": "40 HP and above",
-      "Gearbox": "Multi-speed oil bath transmission",
+      "Working Width": "6 Feet (180 cm)",
+      "Required Tractor": "40 HP and above",
     },
+    lastUpdated: "2026-12-07",
+    isSample: true,
   },
 ];
 
 class MarketplaceService {
   /**
-   * Retrieves combined products: SAMPLE_PRODUCTS + active non-duplicate products from useSellerStore
+   * Combines real seller products with development-only sample fixtures when enabled.
    */
   private getAllCombinedProducts(): MarketplaceProduct[] {
-    const sampleItems = [...SAMPLE_PRODUCTS];
+    const sampleItems = DEV_SAMPLES_ENABLED ? [...SAMPLE_PRODUCTS] : [];
     try {
       const sellerState = useSellerStore.getState();
       const sellerProducts = sellerState?.products || [];
-      const storeName = sellerState?.onboardingData?.businessName || "Verified Agri Seller";
+      const storeName =
+        sellerState?.onboardingData?.businessName || "Agri Input Seller";
+      const sellerMobile = sellerState?.onboardingData?.mobile;
 
-      // Filter only active seller products
       const activeSellerProducts = sellerProducts.filter(
-        (p) => p && p.status === "active"
+        (p) => p && p.status === "active" && (!p.isSample || DEV_SAMPLES_ENABLED)
       );
 
-      // Map to MarketplaceProduct schema
       const mappedSellerProducts = activeSellerProducts.map((p) =>
-        mapSellerProductToMarketplace(p, storeName)
+        mapSellerProductToMarketplace(p, storeName, sellerMobile)
       );
 
-      // Prevent duplicates: avoid adding any seller product whose id already exists in sampleItems
-      const existingIds = new Set(sampleItems.map((p) => p.id));
-      const nonDuplicateSellerProducts = mappedSellerProducts.filter(
-        (p) => !existingIds.has(p.id)
-      );
+      const existingIds = new Set(mappedSellerProducts.map((p) => p.id));
+      const uniqueSamples = sampleItems.filter((p) => !existingIds.has(p.id));
 
-      return [...sampleItems, ...nonDuplicateSellerProducts];
+      return [...mappedSellerProducts, ...uniqueSamples];
     } catch {
       return sampleItems;
     }
   }
 
-  async getProducts(category: ProductCategory = "all", search: string = ""): Promise<MarketplaceProduct[]> {
-    // Simulate lightweight client-side network latency
-    await new Promise((resolve) => setTimeout(resolve, 80));
+  async getProducts(
+    category: ProductCategory = "all",
+    search: string = "",
+    location?: LocationFilterCriteria,
+    userCoords?: GeoCoordinates | null
+  ): Promise<MarketplaceProduct[]> {
+    await new Promise((resolve) => setTimeout(resolve, 60));
 
     let items = this.getAllCombinedProducts();
 
     if (category !== "all") {
       items = items.filter((item) => item.category === category);
+    }
+
+    if (location) {
+      items = filterByLocation(items, location);
     }
 
     if (search.trim()) {
@@ -433,71 +638,133 @@ class MarketplaceService {
           item.name.toLowerCase().includes(q) ||
           item.seller.toLowerCase().includes(q) ||
           item.category.toLowerCase().includes(q) ||
+          (item.district || "").toLowerCase().includes(q) ||
+          (item.mandal || "").toLowerCase().includes(q) ||
           item.description.toLowerCase().includes(q)
       );
     }
 
-    return items;
+    return sortByProximity(items, userCoords || null);
   }
 
   async getProductById(id: string): Promise<MarketplaceProduct | null> {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 40));
     const allProducts = this.getAllCombinedProducts();
-    const found = allProducts.find((p) => p.id === id);
-    return found || null;
+    return allProducts.find((p) => p.id === id) || null;
   }
 
-  /**
-   * Maps active SellerEquipment into the Farmer-facing EquipmentItem schema
-   */
-  private mapSellerEquipmentToMarketplace(eq: SellerEquipment): EquipmentItem {
+  private mapSellerEquipmentToDiscovery(
+    eq: SellerEquipment,
+    fallbackPhone?: string
+  ): EquipmentItem {
     const c = (eq.category || "").toLowerCase();
-    let cat: EquipmentCategory = "tractor";
-    if (c.includes("harvester") && !c.includes("implement")) cat = "harvester";
+    let cat: EquipmentItem["category"] = "other";
+    if (c.includes("tractor")) cat = "tractor";
+    else if (c.includes("harvester") && !c.includes("implement")) cat = "harvester";
     else if (c.includes("drone") || c.includes("sprayer")) cat = "sprayer";
-    else if (c.includes("implement") || c.includes("rotavator") || c.includes("tiller")) cat = "implement";
+    else if (
+      c.includes("implement") ||
+      c.includes("rotavator") ||
+      c.includes("cultivator") ||
+      c.includes("tiller")
+    )
+      cat = "implement";
+
+    const loc = parseLocationParts(eq.location);
+    const resolvedState = eq.state || loc.state || "Telangana";
+    const resolvedDistrict = eq.district || loc.district || "Warangal";
+    const resolvedMandal = eq.mandal || loc.mandal || resolvedDistrict;
+    const resolvedVillage = eq.village || loc.village;
+    const validPhone =
+      normalizeIndianPhone(eq.contactPhone) ||
+      normalizeIndianPhone(fallbackPhone) ||
+      undefined;
+    const validWhatsapp =
+      normalizeIndianPhone(eq.whatsappPhone) || validPhone;
+    const resolvedImage = resolveListingImage(
+      eq.imageUrl,
+      "equipment",
+      cat,
+      eq.name
+    );
 
     return {
       id: eq.id,
       name: eq.name,
       category: cat,
-      image: eq.imageUrl || "/images/marketplace/tractor.svg",
-      dailyRate: eq.pricePerHour * 8,
+      image: resolvedImage.src || "/images/listings/tractor.svg",
+      images: resolvedImage.src ? [resolvedImage.src] : undefined,
+      isIllustrativeImage: resolvedImage.isIllustrative,
+      brand: eq.brand || (eq.specifications?.model ? eq.name.split(" ")[0] : undefined),
+      model: eq.model || eq.specifications?.model,
+      horsepowerOrCapacity:
+        eq.specifications?.hp || eq.specifications?.capacity || undefined,
+      condition: eq.condition || "Owner Listed",
+      suitableWork: eq.description || undefined,
+      dailyRate: eq.dailyRate || eq.pricePerHour * 8,
       hourlyRate: eq.pricePerHour,
-      owner: eq.ownerName || "Agri Fleet Partner",
-      location: eq.location,
-      distanceKm: 6,
-      rating: eq.rating || 4.8,
-      reviewCount: eq.reviewCount || 10,
-      available: (eq.status ?? (eq.isAvailable ? "active" : "inactive")) === "active",
-      operatorIncluded: true,
-      fuelIncluded: false,
+      owner: eq.ownerName || "Equipment Provider",
+      location:
+        [resolvedVillage, resolvedMandal, resolvedDistrict, resolvedState]
+          .filter(Boolean)
+          .join(", ") || eq.location,
+      state: resolvedState,
+      district: resolvedDistrict,
+      mandal: resolvedMandal,
+      village: resolvedVillage,
+      available:
+        (eq.status ?? (eq.isAvailable ? "active" : "inactive")) === "active",
+      operatorIncluded: eq.operatorIncluded ?? true,
+      fuelIncluded: eq.fuelIncluded ?? false,
+      transportationIncluded: eq.transportIncluded ?? false,
+      description: eq.description || eq.name,
       specs: (eq.specifications as Record<string, string>) || {},
+      contactPhone: validPhone,
+      whatsappPhone: validWhatsapp,
+      lastUpdated: "2026-10-04",
+      isSample: Boolean(eq.isSample),
     };
   }
 
-  async getEquipment(category: EquipmentCategory = "all", search: string = ""): Promise<EquipmentItem[]> {
-    await new Promise((resolve) => setTimeout(resolve, 80));
-
-    let items = [...SAMPLE_EQUIPMENT];
-
-    // Combine active seller equipment from shared useSellerStore
+  private getAllCombinedEquipment(): EquipmentItem[] {
+    const sampleItems = DEV_SAMPLES_ENABLED ? [...SAMPLE_EQUIPMENT] : [];
     try {
       const sellerState = useSellerStore.getState();
       const sellerEquipment = sellerState?.equipment || [];
+      const fallbackPhone = sellerState?.onboardingData?.mobile;
+
       const activeSellerEq = sellerEquipment.filter(
-        (e) => (e.status ?? (e.isAvailable ? "active" : "inactive")) === "active"
+        (e) =>
+          (e.status ?? (e.isAvailable ? "active" : "inactive")) === "active" &&
+          (!e.isSample || DEV_SAMPLES_ENABLED)
       );
-      const mapped = activeSellerEq.map((e) => this.mapSellerEquipmentToMarketplace(e));
-      const existingIds = new Set(items.map((i) => i.id));
-      const nonDuplicate = mapped.filter((m) => !existingIds.has(m.id));
-      items = [...items, ...nonDuplicate];
+      const mapped = activeSellerEq.map((e) =>
+        this.mapSellerEquipmentToDiscovery(e, fallbackPhone)
+      );
+      const mappedIds = new Set(mapped.map((m) => m.id));
+      const uniqueSamples = sampleItems.filter((i) => !mappedIds.has(i.id));
+      return [...mapped, ...uniqueSamples];
     } catch {
-      // Fallback
+      return sampleItems;
     }
+  }
+
+  async getEquipment(
+    category: EquipmentCategory = "all",
+    search: string = "",
+    location?: LocationFilterCriteria,
+    userCoords?: GeoCoordinates | null
+  ): Promise<EquipmentItem[]> {
+    await new Promise((resolve) => setTimeout(resolve, 60));
+
+    let items = this.getAllCombinedEquipment();
 
     if (category !== "all") {
       items = items.filter((item) => item.category === category);
+    }
+
+    if (location) {
+      items = filterByLocation(items, location);
     }
 
     if (search.trim()) {
@@ -506,48 +773,23 @@ class MarketplaceService {
         (item) =>
           item.name.toLowerCase().includes(q) ||
           item.owner.toLowerCase().includes(q) ||
-          item.location.toLowerCase().includes(q)
+          item.location.toLowerCase().includes(q) ||
+          (item.district || "").toLowerCase().includes(q) ||
+          (item.mandal || "").toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
+          (item.suitableWork || "").toLowerCase().includes(q)
       );
     }
 
-    return items;
+    return sortByProximity(items, userCoords || null);
   }
 
-  async bookEquipment(bookingData: Omit<EquipmentBooking, "id" | "status" | "createdAt">): Promise<EquipmentBooking> {
-    await new Promise((resolve) => setTimeout(resolve, 200));
-    const newBooking: EquipmentBooking = {
-      ...bookingData,
-      id: `EQ-BOOK-${Math.floor(1000 + Math.random() * 9000)}`,
-      status: "confirmed",
-      createdAt: new Date().toISOString(),
-    };
-
-    // Synchronize into Seller incoming bookings in useSellerStore
-    try {
-      const sellerState = useSellerStore.getState();
-      sellerState.addEquipmentBooking({
-        equipmentId: bookingData.equipmentId,
-        equipmentName: bookingData.equipmentName,
-        equipmentCategory: "Tractors",
-        customerName: bookingData.farmerName,
-        bookingDate: bookingData.startDate,
-        startTime: "08:00 AM",
-        duration: "Full Day",
-        rentalAmount: bookingData.totalEstimatedAmount,
-        depositFee: 1000,
-        totalAmount: bookingData.totalEstimatedAmount + 1000,
-        paymentMethod: "Cash on Delivery / Pickup",
-        paymentStatus: "Pending",
-        contactPhone: bookingData.contactMobile,
-        location: bookingData.farmLocation,
-      });
-    } catch {
-      // Fallback
-    }
-
-    return newBooking;
+  async getEquipmentById(id: string): Promise<EquipmentItem | null> {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const items = this.getAllCombinedEquipment();
+    return items.find((item) => item.id === id) || null;
   }
 }
 
-const marketplaceService = new MarketplaceService();
+export const marketplaceService = new MarketplaceService();
 export default marketplaceService;

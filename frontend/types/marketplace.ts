@@ -1,3 +1,5 @@
+import { GeoCoordinates } from "@/lib/locations";
+
 export type ProductCategory =
   | "all"
   | "seeds"
@@ -11,18 +13,30 @@ export interface MarketplaceProduct {
   name: string;
   category: "seeds" | "fertilizer" | "tools" | "pesticides" | "machinery";
   image: string;
+  images?: string[];
   price: number;
-  mrp?: number;
   unit: string;
-  rating: number;
-  reviewCount: number;
+  negotiable?: boolean;
+  quantityAvailable?: string;
   stock: number;
+  brandOrVariety?: string;
   seller: string;
   sellerLocation: string;
-  badge: string;
+  state?: string;
+  district?: string;
+  mandal?: string;
+  village?: string;
+  coordinates?: GeoCoordinates;
+  available?: boolean;
+  deliveryArrangement?: string;
   description: string;
   specifications: Record<string, string>;
-  featured?: boolean;
+  contactPhone?: string;
+  whatsappPhone?: string;
+  lastUpdated?: string;
+  isRegulated?: boolean;
+  isIllustrativeImage?: boolean;
+  isSample?: boolean;
 }
 
 export interface CartItem {
@@ -63,24 +77,41 @@ export type EquipmentCategory =
   | "harvester"
   | "sprayer"
   | "implement"
-  | "chc";
+  | "other";
 
 export interface EquipmentItem {
   id: string;
   name: string;
-  category: "tractor" | "harvester" | "sprayer" | "implement" | "chc";
+  category: "tractor" | "harvester" | "sprayer" | "implement" | "other";
   image: string;
+  images?: string[];
+  brand?: string;
+  model?: string;
+  horsepowerOrCapacity?: string;
+  condition?: string;
+  suitableWork?: string;
   hourlyRate?: number;
   dailyRate: number;
+  perAcreRate?: number;
   owner: string;
   location: string;
-  distanceKm: number;
-  rating: number;
-  reviewCount: number;
+  state?: string;
+  district?: string;
+  mandal?: string;
+  village?: string;
+  coordinates?: GeoCoordinates;
   available: boolean;
   operatorIncluded: boolean;
   fuelIncluded: boolean;
+  transportationIncluded?: boolean;
+  minimumRentalDuration?: string;
+  description?: string;
   specs: Record<string, string>;
+  contactPhone?: string;
+  whatsappPhone?: string;
+  lastUpdated?: string;
+  isIllustrativeImage?: boolean;
+  isSample?: boolean;
 }
 
 export interface EquipmentBooking {

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" role="img" aria-label="Crop Protection Bottle Illustration">
+  <defs>
+    <linearGradient id="bgC" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F7FEE7"/>
+      <stop offset="100%" stop-color="#DCFCE7"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#bgC)"/>
+  <ellipse cx="240" cy="238" rx="115" ry="12" fill="#BBF7D0"/>
+  <!-- Bottle -->
+  <rect x="214" y="58" width="52" height="22" rx="6" fill="#174D25"/>
+  <path d="M210 80 L270 80 L292 114 L292 224 Q240 236 188 224 L188 114 Z" fill="#FFFFFF" stroke="#24833A" stroke-width="5"/>
+  <rect x="200" y="130" width="80" height="68" rx="8" fill="#E4F0DD"/>
+  <!-- Shield + Leaf Badge -->
+  <path d="M240 140 L262 148 L262 166 C262 178 240 188 240 188 C240 188 218 178 218 166 L218 148 Z" fill="#24833A"/>
+  <path d="M240 152 L240 176" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M232 164 L240 172 L250 158" stroke="#FFFFFF" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>

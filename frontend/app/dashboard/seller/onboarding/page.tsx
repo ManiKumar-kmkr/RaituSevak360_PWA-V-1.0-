@@ -1,1159 +1,667 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  CheckCircle2,
-  ShieldCheck,
-  MapPin,
-  Upload,
-  FileText,
-  Camera,
-  Check,
   Building2,
-  CreditCard,
-  Sparkles,
+  MapPin,
+  CheckCircle2,
   AlertCircle,
-  X,
-  Eye,
-  Store,
-  RefreshCw,
+  ImagePlus,
+  Trash2,
+  Info,
+  ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
-import { useTranslation } from "@/hooks/useTranslation";
+
 import { useSellerStore } from "@/store/seller-store";
-import Button from "@/components/ui/Button";
-import { BackButton } from "@/components/ui/BackButton";
+import { useAuthStore } from "@/store/auth-store";
+import { useTranslation } from "@/hooks/useTranslation";
 import {
   BusinessCategory,
-  ProductCategory,
   SellerOnboardingData,
+  SellerType,
 } from "@/types/seller";
+import {
+  SUPPORTED_STATES,
+  DISTRICTS_BY_STATE,
+  MANDALS_BY_DISTRICT,
+  formatListingLocation,
+} from "@/lib/locations";
+import { normalizeIndianPhone } from "@/lib/contact";
 
-const AVAILABLE_BUSINESS_CATEGORIES: BusinessCategory[] = [
+const SELLER_TYPES: SellerType[] = [
+  "Individual",
+  "Agricultural Shop",
+  "Equipment Owner",
+  "Landowner",
+  "Other",
+];
+
+const SERVICE_OPTIONS: BusinessCategory[] = [
   "Seeds & Fertilizers",
   "Farm Equipment",
   "Pesticides",
   "Organic Products",
 ];
 
-const AVAILABLE_CATALOG_ITEMS: { name: ProductCategory; icon: string }[] = [
-  { name: "Seeds", icon: "🌱" },
-  { name: "Fertilizers", icon: "🧪" },
-  { name: "Pesticides", icon: "🛡️" },
-  { name: "Farm Tools", icon: "🔧" },
-  { name: "Tractors", icon: "🚜" },
-  { name: "Harvesters", icon: "🌾" },
-  { name: "Irrigation", icon: "💧" },
-  { name: "Organic", icon: "🍃" },
-];
-
-export default function SellerOnboardingPage() {
-  const router = useRouter();
+export default function SellerBusinessProfilePage() {
   const { t } = useTranslation();
+  const user = useAuthStore((state) => state.user);
   const onboardingData = useSellerStore((state) => state.onboardingData);
   const updateOnboardingStep = useSellerStore((state) => state.updateOnboardingStep);
   const completeRegistration = useSellerStore((state) => state.completeRegistration);
-  const lastRegistrationResult = useSellerStore((state) => state.lastRegistrationResult);
 
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
-  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [sellerType, setSellerType] = useState<SellerType>("Agricultural Shop");
+  const [businessName, setBusinessName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState("");
+  const [email, setEmail] = useState("");
 
-  // Form local state initialized from store
-  const [formData, setFormData] = useState<SellerOnboardingData>({ ...onboardingData });
+  const [stateName, setStateName] = useState("Telangana");
+  const [district, setDistrict] = useState("Warangal");
+  const [mandal, setMandal] = useState("");
+  const [village, setVillage] = useState("");
+  const [businessCategories, setBusinessCategories] = useState<BusinessCategory[]>([
+    "Seeds & Fertilizers",
+  ]);
+  const [shopPhotoDataUrl, setShopPhotoDataUrl] = useState("");
+  const [publicContactConsent, setPublicContactConsent] = useState(true);
+
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [savedNotice, setSavedNotice] = useState(false);
 
-  // Sync to store when navigating forward
-  const updateField = <K extends keyof SellerOnboardingData>(key: K, val: SellerOnboardingData[K]) => {
-    const updated = { ...formData, [key]: val };
-    setFormData(updated);
-    updateOnboardingStep({ [key]: val });
-    if (errors[key as string]) {
-      setErrors((prev) => {
-        const next = { ...prev };
-        delete next[key as string];
-        return next;
-      });
-    }
+  // Prefill accurately from store and authenticated user (never invent fake data)
+  useEffect(() => {
+    setSellerType(onboardingData?.sellerType || "Agricultural Shop");
+    setBusinessName(onboardingData?.businessName || user?.name || "");
+    setOwnerName(onboardingData?.ownerName || user?.name || "");
+    setMobile(onboardingData?.mobile || user?.mobile || "");
+    setWhatsappPhone(onboardingData?.whatsappPhone || "");
+    setEmail(onboardingData?.email || user?.email || "");
+    setStateName(onboardingData?.state || "Telangana");
+    setDistrict(onboardingData?.district || "Warangal");
+    setMandal(onboardingData?.mandal || "");
+    setVillage(onboardingData?.village || "");
+    setBusinessCategories(
+      onboardingData?.businessCategories?.length
+        ? onboardingData.businessCategories
+        : ["Seeds & Fertilizers"]
+    );
+    setShopPhotoDataUrl(onboardingData?.kycDocuments?.shopPhotoDataUrl || "");
+    setPublicContactConsent(onboardingData?.publicContactConsent !== false);
+  }, [onboardingData, user]);
+
+  const toggleService = (cat: BusinessCategory) => {
+    setBusinessCategories((prev) =>
+      prev.includes(cat) ? prev.filter((item) => item !== cat) : [...prev, cat]
+    );
   };
 
-  // Step 1 Validation
-  const validateStep1 = () => {
-    const errs: Record<string, string> = {};
-    if (!formData.businessName.trim()) {
-      errs.businessName = "Business name is required";
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setErrors((prev) => ({
+        ...prev,
+        photo: t("seller.productsPage.imageLimitError") || "Photo must be under 2 MB",
+      }));
+      return;
     }
-    if (!formData.ownerName.trim()) {
-      errs.ownerName = "Owner name is required";
-    }
-    if (!formData.mobile.trim() || formData.mobile.length < 10) {
-      errs.mobile = "Valid 10-digit mobile number is required";
-    }
-    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      errs.email = "Please enter a valid email address";
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  // Step 2 Validation
-  const validateStep2 = () => {
-    const errs: Record<string, string> = {};
-    if (!formData.pinCode.trim() || formData.pinCode.length < 6) {
-      errs.pinCode = "Valid 6-digit PIN code is required";
-    }
-    if (!formData.storeAddress.trim()) {
-      errs.storeAddress = "Store address is required";
-    }
-    if (formData.businessCategories.length === 0) {
-      errs.businessCategories = "Select at least one business category";
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  // Step 3 Validation
-  const validateStep3 = () => {
-    const errs: Record<string, string> = {};
-    if (formData.productCategories.length === 0) {
-      errs.productCategories = "Select at least one product you sell";
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  // Step 4 Validation
-  const validateStep4 = () => {
-    const errs: Record<string, string> = {};
-    if (!formData.kycDocuments.aadhaarUploaded) {
-      errs.aadhaar = "Aadhaar Card document is required";
-    }
-    if (!formData.kycDocuments.gstUploaded) {
-      errs.gst = "GST Certificate / Trade License is required";
-    }
-    if (!formData.kycDocuments.shopPhotoUploaded) {
-      errs.shopPhoto = "Shop front photo is required";
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  // Step 5 Validation
-  const validateStep5 = () => {
-    const errs: Record<string, string> = {};
-    if (!formData.bankDetails.accountNumber.trim()) {
-      errs.accountNumber = "Bank account number is required";
-    }
-    if (!formData.bankDetails.ifscCode.trim()) {
-      errs.ifscCode = "IFSC code is required";
-    }
-    if (!formData.bankDetails.accountHolderName.trim()) {
-      errs.accountHolderName = "Account holder name is required";
-    }
-    if (!formData.termsAccepted) {
-      errs.terms = "You must accept the terms and conditions to proceed";
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  const handleNext = () => {
-    if (step === 1 && validateStep1()) {
-      setStep(2);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (step === 2 && validateStep2()) {
-      setStep(3);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (step === 3 && validateStep3()) {
-      setStep(4);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (step === 4 && validateStep4()) {
-      setStep(5);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else if (step === 5 && validateStep5()) {
-      completeRegistration();
-      setStep(6);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const handleBack = () => {
-    if (step === 1) {
-      router.push("/dashboard");
-    } else if (step <= 5) {
-      setStep((prev) => (prev - 1) as any);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else {
-      router.push("/dashboard");
-    }
-  };
-
-  const toggleBusinessCategory = (cat: BusinessCategory) => {
-    const exists = formData.businessCategories.includes(cat);
-    const updated = exists
-      ? formData.businessCategories.filter((c) => c !== cat)
-      : [...formData.businessCategories, cat];
-    updateField("businessCategories", updated);
-  };
-
-  const toggleProductCategory = (cat: ProductCategory) => {
-    const exists = formData.productCategories.includes(cat);
-    const updated = exists
-      ? formData.productCategories.filter((c) => c !== cat)
-      : [...formData.productCategories, cat];
-    updateField("productCategories", updated);
-  };
-
-  const handleMockDocUpload = (docKey: "aadhaar" | "gst" | "shopPhoto") => {
-    const fileNames: Record<string, string> = {
-      aadhaar: "aadhaar_front_back_verified.pdf",
-      gst: "gst_reg_certificate_36AA.pdf",
-      shopPhoto: "shop_front_signboard.jpg",
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setShopPhotoDataUrl(reader.result);
+        setErrors((prev) => ({ ...prev, photo: "" }));
+      }
     };
-    const keyMap = {
-      aadhaar: { uploaded: "aadhaarUploaded", name: "aadhaarFileName" },
-      gst: { uploaded: "gstUploaded", name: "gstFileName" },
-      shopPhoto: { uploaded: "shopPhotoUploaded", name: "shopPhotoFileName" },
-    };
-    const nextKyc = {
-      ...formData.kycDocuments,
-      [keyMap[docKey].uploaded]: true,
-      [keyMap[docKey].name]: fileNames[docKey],
-    };
-    updateField("kycDocuments", nextKyc);
+    reader.readAsDataURL(file);
   };
 
-  const handleRemoveDoc = (docKey: "aadhaar" | "gst" | "shopPhoto") => {
-    const keyMap = {
-      aadhaar: { uploaded: "aadhaarUploaded", name: "aadhaarFileName" },
-      gst: { uploaded: "gstUploaded", name: "gstFileName" },
-      shopPhoto: { uploaded: "shopPhotoUploaded", name: "shopPhotoFileName" },
-    };
-    const nextKyc = {
-      ...formData.kycDocuments,
-      [keyMap[docKey].uploaded]: false,
-      [keyMap[docKey].name]: undefined,
-    };
-    updateField("kycDocuments", nextKyc);
+  const validateStep1 = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+    if (!businessName.trim()) {
+      nextErrors.businessName =
+        t("seller.profileSetup.errBusinessName") || "Name or shop name is required";
+    }
+    const cleanPhone = normalizeIndianPhone(mobile);
+    if (!cleanPhone) {
+      nextErrors.mobile =
+        t("seller.productsPage.errPhone") || "Enter a valid 10-digit Indian mobile number";
+    }
+    if (whatsappPhone.trim() && !normalizeIndianPhone(whatsappPhone)) {
+      nextErrors.whatsappPhone =
+        t("seller.productsPage.errWhatsapp") || "Enter a valid 10-digit WhatsApp number";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   };
+
+  const validateStep2 = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+    if (!district.trim() || !mandal.trim()) {
+      nextErrors.location =
+        t("seller.productsPage.errLocation") || "District and mandal are required";
+    }
+    if (businessCategories.length === 0) {
+      nextErrors.categories =
+        t("seller.profileSetup.errCategory") || "Select at least one service category";
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSaveProfile = () => {
+    if (!validateStep1() || !validateStep2()) return;
+
+    const cleanMobile = normalizeIndianPhone(mobile) || mobile.trim();
+    const cleanWhatsapp = normalizeIndianPhone(whatsappPhone) || cleanMobile;
+    const storeAddress = formatListingLocation({
+      village: village.trim() || undefined,
+      mandal: mandal.trim(),
+      district: district.trim(),
+      state: stateName,
+    });
+
+    const updatedPayload: SellerOnboardingData = {
+      ...onboardingData,
+      sellerType,
+      businessName: businessName.trim(),
+      ownerName: (ownerName.trim() || businessName.trim()),
+      mobile: cleanMobile,
+      whatsappPhone: cleanWhatsapp,
+      isMobileVerified: false,
+      email: email.trim(),
+      state: stateName,
+      district: district.trim(),
+      mandal: mandal.trim(),
+      village: village.trim(),
+      storeAddress,
+      businessCategories,
+      kycDocuments: {
+        ...onboardingData?.kycDocuments,
+        aadhaarUploaded: false,
+        gstUploaded: false,
+        shopPhotoUploaded: Boolean(shopPhotoDataUrl),
+        shopPhotoDataUrl: shopPhotoDataUrl || undefined,
+      },
+      publicContactConsent,
+      termsAccepted: true,
+    };
+
+    updateOnboardingStep(updatedPayload);
+    completeRegistration();
+    setSavedNotice(true);
+    setTimeout(() => setSavedNotice(false), 4000);
+  };
+
+  const availableDistricts = DISTRICTS_BY_STATE[stateName] || [];
+  const availableMandals = MANDALS_BY_DISTRICT[district] || [];
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 pb-16">
-      {/* Top Navigation Bar */}
-      <div className="flex items-center justify-between">
-        {step > 1 && step < 6 ? (
-          <BackButton onClick={handleBack} label={t("common.back") || "Back"} />
-        ) : (
-          <div className="w-10" />
-        )}
-        <div className="flex flex-col items-center">
-          <h1 className="text-base sm:text-lg font-bold text-[#174D25]">
-            {step === 6 ? "Registration Successful" : "Seller Onboarding"}
-          </h1>
-          {step <= 5 && (
-            <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#24833A]">
-              Step {step} of 5
-            </span>
-          )}
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-32 md:pb-24">
+      {/* Header */}
+      <div className="rounded-3xl border border-gray-200 bg-white p-4 sm:p-5 shadow-2xs flex items-start gap-3">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EAF7EE] text-[#24833A]">
+          <Building2 size={24} />
         </div>
-        <Link
-          href="/dashboard"
-          className="text-xs font-semibold text-gray-500 hover:text-[#24833A] transition"
-        >
-          Exit
-        </Link>
+        <div>
+          <h1 className="text-lg sm:text-xl font-extrabold text-gray-900">
+            {t("seller.profileSetup.title") || "Business Profile"}
+          </h1>
+          <p className="text-xs text-gray-500 mt-0.5">
+            {t("seller.profileSetup.subtitle") ||
+              "Set up your contact details and location so farmers know who they are calling."}
+          </p>
+        </div>
       </div>
 
-      {/* Visual Step Progress Bar */}
-      {step <= 5 && (
-        <div className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-5 gap-2">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <div
-                key={s}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  s <= step ? "bg-[#24833A]" : "bg-gray-200"
-                }`}
-              />
-            ))}
-          </div>
-          <div className="flex justify-between text-[11px] font-medium text-gray-500 px-0.5">
-            <span>Business</span>
-            <span>Location</span>
-            <span>Catalog</span>
-            <span>KYC</span>
-            <span>Payment</span>
-          </div>
+      {/* Honest Verification Notice */}
+      <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950">
+        <Info size={16} className="shrink-0 mt-0.5 text-amber-700" />
+        <div>
+          <span className="font-bold">
+            {t("seller.profileSetup.verificationStatusLabel") ||
+              "Verification Status: Not Verified"}
+          </span>
+          <p className="text-amber-900/90 mt-0.5 leading-relaxed">
+            {t("seller.profileSetup.verificationNotice") ||
+              "Formal business KYC verification is not currently available. Your profile helps farmers view your shop or service details and contact you directly."}
+          </p>
         </div>
-      )}
+      </div>
 
-      {/* ================= STEP 1: REGISTER YOUR BUSINESS ================= */}
-      {step === 1 && (
-        <div className="flex flex-col gap-5 rounded-2xl border border-[#24833A]/20 bg-white p-5 sm:p-6 shadow-2xs">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E4F0DD] px-3 py-1 text-xs font-bold text-[#174D25] mb-2">
-              <Store size={14} className="text-[#24833A]" />
-              <span>STEP 1 OF 5</span>
-            </div>
-            <h2 className="text-xl font-bold text-[#174D25]">Register Your Business</h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Provide basic information about your agricultural trade or equipment store.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            {/* Business Name */}
-            <div>
-              <label htmlFor="businessName" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Business / Store Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="businessName"
-                type="text"
-                value={formData.businessName}
-                onChange={(e) => updateField("businessName", e.target.value)}
-                placeholder="e.g. Sri Lakshmi Venkateswara Agro Traders"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.businessName ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.businessName && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.businessName}</p>
-              )}
-            </div>
-
-            {/* Owner Name */}
-            <div>
-              <label htmlFor="ownerName" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Owner / Proprietor Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="ownerName"
-                type="text"
-                value={formData.ownerName}
-                onChange={(e) => updateField("ownerName", e.target.value)}
-                placeholder="e.g. Mani Kumar Reddy"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.ownerName ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.ownerName && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.ownerName}</p>
-              )}
-            </div>
-
-            {/* Mobile Number with Verified Status */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label htmlFor="mobile" className="block text-xs font-semibold text-gray-700">
-                  Mobile Number <span className="text-red-500">*</span>
-                </label>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-[#24833A]">
-                  <CheckCircle2 size={11} /> OTP Verified
-                </span>
-              </div>
-              <div className="relative flex items-center">
-                <span className="absolute left-3.5 text-xs font-bold text-gray-500">+91</span>
-                <input
-                  id="mobile"
-                  type="tel"
-                  maxLength={10}
-                  value={formData.mobile}
-                  onChange={(e) => updateField("mobile", e.target.value.replace(/\D/g, ""))}
-                  placeholder="9849012345"
-                  className={`h-11 w-full rounded-xl border pl-11 pr-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                    errors.mobile ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                  }`}
-                />
-              </div>
-              {errors.mobile && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.mobile}</p>
-              )}
-            </div>
-
-            {/* Email ID (Optional) */}
-            <div>
-              <label htmlFor="email" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Email ID <span className="text-gray-400 font-normal">(Optional)</span>
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={formData.email || ""}
-                onChange={(e) => updateField("email", e.target.value)}
-                placeholder="e.g. info@lakshmiagro.in"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.email ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.email && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.email}</p>
-              )}
-            </div>
-          </div>
-
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={handleNext}
-            className="mt-2"
-          >
-            {t("seller.onboarding.continue")}
-          </Button>
-        </div>
-      )}
-
-      {/* ================= STEP 2: BUSINESS LOCATION & TYPE ================= */}
-      {step === 2 && (
-        <div className="flex flex-col gap-5 rounded-2xl border border-[#24833A]/20 bg-white p-5 sm:p-6 shadow-2xs">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E4F0DD] px-3 py-1 text-xs font-bold text-[#174D25] mb-2">
-              <MapPin size={14} className="text-[#24833A]" />
-              <span>STEP 2 OF 5</span>
-            </div>
-            <h2 className="text-xl font-bold text-[#174D25]">Business Location & Type</h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Specify your physical storefront location and business trade categories.
-            </p>
-          </div>
-
-          {/* GPS Verified Badge */}
-          <div className="flex items-center justify-between rounded-xl bg-[#F4FBF5] border border-[#24833A]/30 p-3.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E4F0DD] text-[#24833A]">
-                <MapPin size={18} />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-[#174D25]">
-                  {formData.gpsLocationName || "Warangal, Telangana (GPS Verified)"}
-                </p>
-                <p className="text-[11px] text-gray-500">Auto-detected hub location</p>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#24833A] px-2.5 py-0.5 text-[10px] font-bold text-white">
-              <ShieldCheck size={11} /> Verified
+      {savedNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-[#174D25]">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 size={16} className="shrink-0 text-[#24833A]" />
+            <span>
+              {t("seller.profileSetup.savedMessage") ||
+                "Business profile saved! Your details will prefill new listings."}
             </span>
           </div>
+          <Link
+            href="/dashboard/seller/listings"
+            className="rounded-lg bg-[#24833A] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1e6e30]"
+          >
+            {t("seller.listingsPage.title") || "My Listings"}
+          </Link>
+        </div>
+      )}
 
-          <div className="flex flex-col gap-4">
-            {/* PIN Code */}
+      {/* 3-Step Indicator */}
+      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-gray-200 bg-white p-2">
+        {[
+          { num: 1 as const, label: t("seller.profileSetup.step1") || "1. Basic Details" },
+          { num: 2 as const, label: t("seller.profileSetup.step2") || "2. Location & Services" },
+          { num: 3 as const, label: t("seller.profileSetup.step3") || "3. Review & Save" },
+        ].map((item) => (
+          <button
+            key={item.num}
+            type="button"
+            onClick={() => setStep(item.num)}
+            className={`rounded-xl px-2 py-2.5 text-center text-[11px] sm:text-xs font-bold transition cursor-pointer ${
+              step === item.num
+                ? "bg-[#24833A] text-white"
+                : step > item.num
+                ? "bg-[#EAF7EE] text-[#174D25]"
+                : "text-gray-500 hover:bg-gray-50"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Form Card */}
+      <div className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col gap-4">
+        {step === 1 && (
+          <>
             <div>
-              <label htmlFor="pinCode" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                PIN Code <span className="text-red-500">*</span>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                {t("seller.profileSetup.sellerTypeLabel") || "Account / Seller Type"}
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {SELLER_TYPES.map((typeOption) => (
+                  <button
+                    key={typeOption}
+                    type="button"
+                    onClick={() => setSellerType(typeOption)}
+                    className={`rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                      sellerType === typeOption
+                        ? "border-[#24833A] bg-[#EAF7EE] text-[#174D25]"
+                        : "border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100"
+                    }`}
+                  >
+                    {typeOption}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label htmlFor="bp-business" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.profileSetup.businessNameLabel") || "Shop / Provider Name"} *
+                </label>
+                <input
+                  id="bp-business"
+                  type="text"
+                  value={businessName}
+                  onChange={(e) => setBusinessName(e.target.value)}
+                  placeholder="e.g. Sri Sai Agro Centre"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                {errors.businessName && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
+                    <AlertCircle size={12} />
+                    <span>{errors.businessName}</span>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="bp-owner" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.profileSetup.ownerNameLabel") || "Contact Person Name"}
+                </label>
+                <input
+                  id="bp-owner"
+                  type="text"
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  placeholder="Your full name"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="bp-mobile" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.productsPage.mobileLabel") || "Contact Mobile Number"} *
+                </label>
+                <input
+                  id="bp-mobile"
+                  type="tel"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  placeholder="10-digit mobile number"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                {errors.mobile && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                    {errors.mobile}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="bp-whatsapp" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.productsPage.whatsappLabel") || "WhatsApp Number (optional)"}
+                </label>
+                <input
+                  id="bp-whatsapp"
+                  type="tel"
+                  value={whatsappPhone}
+                  onChange={(e) => setWhatsappPhone(e.target.value)}
+                  placeholder="Leave blank if same as mobile"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                {errors.whatsappPhone && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                    {errors.whatsappPhone}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="bp-email" className="block text-xs font-bold text-gray-700 mb-1">
+                {t("seller.profileSetup.emailLabel") || "Email Address (optional)"}
               </label>
               <input
-                id="pinCode"
-                type="text"
-                maxLength={6}
-                value={formData.pinCode}
-                onChange={(e) => updateField("pinCode", e.target.value.replace(/\D/g, ""))}
-                placeholder="506002"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.pinCode ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
+                id="bp-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
-              {errors.pinCode && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.pinCode}</p>
-              )}
             </div>
 
-            {/* Store Address */}
-            <div>
-              <label htmlFor="storeAddress" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Store / Warehouse Address <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                id="storeAddress"
-                rows={3}
-                value={formData.storeAddress}
-                onChange={(e) => updateField("storeAddress", e.target.value)}
-                placeholder="Shop number, market yard, road, landmark..."
-                className={`w-full rounded-xl border px-3.5 py-2.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.storeAddress ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.storeAddress && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.storeAddress}</p>
-              )}
+            <div className="flex justify-end pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => {
+                  if (validateStep1()) setStep(2);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#24833A] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#1e6e30] cursor-pointer"
+              >
+                <span>{t("common.next") || "Next"}</span>
+                <ArrowRight size={15} />
+              </button>
             </div>
+          </>
+        )}
 
-            {/* Categories — Multiple selection */}
+        {step === 2 && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label htmlFor="bp-state" className="block text-xs font-bold text-gray-700 mb-1">
+                  State *
+                </label>
+                <select
+                  id="bp-state"
+                  value={stateName}
+                  onChange={(e) => {
+                    const nextState = e.target.value;
+                    setStateName(nextState);
+                    const dists = DISTRICTS_BY_STATE[nextState] || [];
+                    if (dists.length > 0) setDistrict(dists[0]);
+                  }}
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                >
+                  {SUPPORTED_STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="bp-district" className="block text-xs font-bold text-gray-700 mb-1">
+                  District *
+                </label>
+                <input
+                  id="bp-district"
+                  list="bp-district-options"
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                <datalist id="bp-district-options">
+                  {availableDistricts.map((d) => (
+                    <option key={d} value={d} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label htmlFor="bp-mandal" className="block text-xs font-bold text-gray-700 mb-1">
+                  Mandal *
+                </label>
+                <input
+                  id="bp-mandal"
+                  list="bp-mandal-options"
+                  value={mandal}
+                  onChange={(e) => setMandal(e.target.value)}
+                  placeholder="Enter your mandal"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                <datalist id="bp-mandal-options">
+                  {availableMandals.map((m) => (
+                    <option key={m} value={m} />
+                  ))}
+                </datalist>
+              </div>
+
+              <div>
+                <label htmlFor="bp-village" className="block text-xs font-bold text-gray-700 mb-1">
+                  Village / Town
+                </label>
+                <input
+                  id="bp-village"
+                  type="text"
+                  value={village}
+                  onChange={(e) => setVillage(e.target.value)}
+                  placeholder="Optional village or market area"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+              </div>
+            </div>
+            {errors.location && (
+              <p className="text-[11px] font-semibold text-rose-600">{errors.location}</p>
+            )}
+
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-2">
-                Business Categories <span className="text-red-500">*</span>{" "}
-                <span className="text-gray-400 font-normal">(Select multiple)</span>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                {t("seller.profileSetup.servicesLabel") || "What Do You Offer?"} *
               </label>
-              <div className="grid grid-cols-2 gap-2.5">
-                {AVAILABLE_BUSINESS_CATEGORIES.map((cat) => {
-                  const isSelected = formData.businessCategories.includes(cat);
+              <div className="grid grid-cols-2 gap-2">
+                {SERVICE_OPTIONS.map((cat) => {
+                  const selected = businessCategories.includes(cat);
                   return (
                     <button
                       key={cat}
                       type="button"
-                      onClick={() => toggleBusinessCategory(cat)}
-                      className={`flex items-center justify-between rounded-xl border p-3 text-left transition active:scale-[0.98] cursor-pointer ${
-                        isSelected
-                          ? "border-[#24833A] bg-[#E4F0DD]/60 text-[#174D25] font-bold shadow-2xs"
-                          : "border-gray-200 bg-white text-gray-700 font-medium hover:border-gray-300"
+                      onClick={() => toggleService(cat)}
+                      className={`rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition cursor-pointer ${
+                        selected
+                          ? "border-[#24833A] bg-[#EAF7EE] text-[#174D25]"
+                          : "border-gray-200 bg-gray-50 text-gray-600"
                       }`}
                     >
-                      <span className="text-xs">{cat}</span>
-                      <div
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition ${
-                          isSelected
-                            ? "border-[#24833A] bg-[#24833A] text-white"
-                            : "border-gray-300 bg-white"
-                        }`}
-                      >
-                        {isSelected && <Check size={12} strokeWidth={3} />}
-                      </div>
+                      {cat === "Farm Equipment"
+                        ? t("seller.equipmentRental") || "Equipment Rental"
+                        : cat}
                     </button>
                   );
                 })}
               </div>
-              {errors.businessCategories && (
-                <p className="mt-1.5 text-xs text-red-600 font-medium">
-                  {errors.businessCategories}
+              {errors.categories && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                  {errors.categories}
                 </p>
               )}
             </div>
-          </div>
 
-          <div className="mt-2 flex items-center gap-3">
-            <Button
-              variant="secondary"
-              size="md"
-              className="flex-1"
-              onClick={handleBack}
-            >
-              {t("common.back")}
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              className="flex-2"
-              onClick={handleNext}
-            >
-              {t("seller.onboarding.continue")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* ================= STEP 3: WHAT DO YOU SELL? ================= */}
-      {step === 3 && (
-        <div className="flex flex-col gap-5 rounded-2xl border border-[#24833A]/20 bg-white p-5 sm:p-6 shadow-2xs">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E4F0DD] px-3 py-1 text-xs font-bold text-[#174D25] mb-2">
-              <Sparkles size={14} className="text-[#24833A]" />
-              <span>STEP 3 OF 5</span>
-            </div>
-            <h2 className="text-xl font-bold text-[#174D25]">What do you sell?</h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Select product groups you intend to supply or rent out to farmers.
-            </p>
-          </div>
-
-          {/* Product Catalog Cards Grid */}
-          <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-2">
-              Product Catalog Items <span className="text-red-500">*</span>
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {AVAILABLE_CATALOG_ITEMS.map((item) => {
-                const isSelected = formData.productCategories.includes(item.name);
-                return (
-                  <button
-                    key={item.name}
-                    type="button"
-                    onClick={() => toggleProductCategory(item.name)}
-                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3.5 transition active:scale-95 cursor-pointer text-center ${
-                      isSelected
-                        ? "border-[#24833A] bg-[#E4F0DD]/60 shadow-2xs ring-1 ring-[#24833A]"
-                        : "border-gray-200 bg-white hover:border-gray-300"
-                    }`}
-                  >
-                    <span className="text-2xl">{item.icon}</span>
-                    <span
-                      className={`text-xs ${
-                        isSelected ? "font-bold text-[#174D25]" : "font-medium text-gray-700"
-                      }`}
+            {/* Optional Shop Photo */}
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                {t("seller.profileSetup.shopPhotoLabel") || "Shop / Service Photo (optional)"}
+              </label>
+              <div className="flex items-center gap-3">
+                {shopPhotoDataUrl ? (
+                  <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={shopPhotoDataUrl}
+                      alt="Shop preview"
+                      className="h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShopPhotoDataUrl("")}
+                      aria-label="Remove shop photo"
+                      className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white cursor-pointer"
                     >
-                      {item.name}
-                    </span>
-                    {isSelected && (
-                      <span className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#24833A]">
-                        <Check size={10} strokeWidth={3} /> Selected
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            {errors.productCategories && (
-              <p className="mt-1.5 text-xs text-red-600 font-medium">
-                {errors.productCategories}
-              </p>
-            )}
-          </div>
-
-          {/* Equipment Rental Toggle */}
-          <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50/70 p-4">
-            <div className="flex flex-col">
-              <span className="text-xs font-bold text-gray-800">
-                Do you rent equipment?
-              </span>
-              <span className="text-[11px] text-gray-500">
-                Offer tractors, drones, or harvesters on hourly or daily booking.
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={formData.rentEquipment}
-              onClick={() => updateField("rentEquipment", !formData.rentEquipment)}
-              className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                formData.rentEquipment ? "bg-[#24833A]" : "bg-gray-300"
-              }`}
-            >
-              <span
-                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                  formData.rentEquipment ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="mt-2 flex items-center gap-3">
-            <Button
-              variant="secondary"
-              size="md"
-              className="flex-1"
-              onClick={handleBack}
-            >
-              {t("common.back")}
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              className="flex-2"
-              onClick={handleNext}
-            >
-              {t("seller.onboarding.continue")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* ================= STEP 4: VERIFY YOUR BUSINESS ================= */}
-      {step === 4 && (
-        <div className="flex flex-col gap-5 rounded-2xl border border-[#24833A]/20 bg-white p-5 sm:p-6 shadow-2xs">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E4F0DD] px-3 py-1 text-xs font-bold text-[#174D25] mb-2">
-              <ShieldCheck size={14} className="text-[#24833A]" />
-              <span>STEP 4 OF 5</span>
-            </div>
-            <h2 className="text-xl font-bold text-[#174D25]">Verify Your Business</h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Upload verification documents to receive the verified seller badge.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3.5">
-            {/* Aadhaar Card */}
-            <div className="rounded-xl border border-gray-200 p-3.5 bg-white">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#24833A]">
-                    <FileText size={18} />
+                      <Trash2 size={11} />
+                    </button>
                   </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-gray-800">Aadhaar Card</h3>
-                    <p className="text-[11px] text-gray-500">Identity & address proof</p>
-                  </div>
-                </div>
-                {formData.kycDocuments.aadhaarUploaded ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-[#24833A]">
-                    <CheckCircle2 size={11} /> Uploaded
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                    Required
-                  </span>
-                )}
+                ) : null}
+
+                <label className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#24833A]/50 bg-[#F4FBF5] px-3.5 py-2 text-xs font-bold text-[#174D25] hover:bg-[#E4F0DD] cursor-pointer">
+                  <ImagePlus size={15} />
+                  <span>{shopPhotoDataUrl ? "Change Photo" : "Upload Shop Photo"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
               </div>
-
-              {formData.kycDocuments.aadhaarUploaded ? (
-                <div className="mt-3 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-xs">
-                  <span className="text-gray-700 font-medium truncate max-w-[200px]">
-                    {formData.kycDocuments.aadhaarFileName || "aadhaar_verified.pdf"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveDoc("aadhaar")}
-                    className="text-red-500 hover:text-red-700 text-[11px] font-bold cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleMockDocUpload("aadhaar")}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#24833A] bg-[#F4FBF5] py-2.5 text-xs font-bold text-[#24833A] hover:bg-[#E4F0DD] active:scale-95 transition cursor-pointer"
-                >
-                  <Upload size={14} /> Upload Aadhaar Card
-                </button>
-              )}
-              {errors.aadhaar && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.aadhaar}</p>
+              {errors.photo && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-600">{errors.photo}</p>
               )}
             </div>
 
-            {/* GST Certificate / License */}
-            <div className="rounded-xl border border-gray-200 p-3.5 bg-white">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#24833A]">
-                    <Building2 size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-gray-800">GST Certificate / Trade License</h3>
-                    <p className="text-[11px] text-gray-500">Business registration license</p>
-                  </div>
-                </div>
-                {formData.kycDocuments.gstUploaded ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-[#24833A]">
-                    <CheckCircle2 size={11} /> Uploaded
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                    Required
-                  </span>
-                )}
-              </div>
-
-              {formData.kycDocuments.gstUploaded ? (
-                <div className="mt-3 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-xs">
-                  <span className="text-gray-700 font-medium truncate max-w-[200px]">
-                    {formData.kycDocuments.gstFileName || "gst_certificate.pdf"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveDoc("gst")}
-                    className="text-red-500 hover:text-red-700 text-[11px] font-bold cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleMockDocUpload("gst")}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#24833A] bg-[#F4FBF5] py-2.5 text-xs font-bold text-[#24833A] hover:bg-[#E4F0DD] active:scale-95 transition cursor-pointer"
-                >
-                  <Upload size={14} /> Upload GST / License
-                </button>
-              )}
-              {errors.gst && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.gst}</p>
-              )}
-            </div>
-
-            {/* Shop Front Photo */}
-            <div className="rounded-xl border border-gray-200 p-3.5 bg-white">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-[#24833A]">
-                    <Camera size={18} />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-gray-800">Shop Front Photo</h3>
-                    <p className="text-[11px] text-gray-500">Signboard and storefront</p>
-                  </div>
-                </div>
-                {formData.kycDocuments.shopPhotoUploaded ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-[#24833A]">
-                    <CheckCircle2 size={11} /> Uploaded
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
-                    Required
-                  </span>
-                )}
-              </div>
-
-              {formData.kycDocuments.shopPhotoUploaded ? (
-                <div className="mt-3 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-xs">
-                  <span className="text-gray-700 font-medium truncate max-w-[200px]">
-                    {formData.kycDocuments.shopPhotoFileName || "shop_signboard.jpg"}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveDoc("shopPhoto")}
-                    className="text-red-500 hover:text-red-700 text-[11px] font-bold cursor-pointer"
-                  >
-                    Remove
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleMockDocUpload("shopPhoto")}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#24833A] bg-[#F4FBF5] py-2.5 text-xs font-bold text-[#24833A] hover:bg-[#E4F0DD] active:scale-95 transition cursor-pointer"
-                >
-                  <Camera size={14} /> Capture / Upload Store Photo
-                </button>
-              )}
-              {errors.shopPhoto && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.shopPhoto}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-2 flex items-center gap-3">
-            <Button
-              variant="secondary"
-              size="md"
-              className="flex-1"
-              onClick={handleBack}
-            >
-              {t("common.back")}
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              className="flex-2"
-              onClick={handleNext}
-            >
-              {t("seller.onboarding.submitVerification")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* ================= STEP 5: PAYMENT SETUP ================= */}
-      {step === 5 && (
-        <div className="flex flex-col gap-5 rounded-2xl border border-[#24833A]/20 bg-white p-5 sm:p-6 shadow-2xs">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E4F0DD] px-3 py-1 text-xs font-bold text-[#174D25] mb-2">
-              <CreditCard size={14} className="text-[#24833A]" />
-              <span>STEP 5 OF 5</span>
-            </div>
-            <h2 className="text-xl font-bold text-[#174D25]">Payment Setup</h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Provide bank details for automated customer settlements and payouts.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            {/* Account Holder Name */}
-            <div>
-              <label htmlFor="accountHolderName" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Account Holder Name <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="accountHolderName"
-                type="text"
-                value={formData.bankDetails.accountHolderName}
-                onChange={(e) =>
-                  updateField("bankDetails", {
-                    ...formData.bankDetails,
-                    accountHolderName: e.target.value,
-                  })
-                }
-                placeholder="e.g. Sri Lakshmi Venkateswara Agro"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.accountHolderName ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.accountHolderName && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.accountHolderName}</p>
-              )}
-            </div>
-
-            {/* Account Number */}
-            <div>
-              <label htmlFor="accountNumber" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                Bank Account Number <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="accountNumber"
-                type="text"
-                value={formData.bankDetails.accountNumber}
-                onChange={(e) =>
-                  updateField("bankDetails", {
-                    ...formData.bankDetails,
-                    accountNumber: e.target.value.replace(/\D/g, ""),
-                  })
-                }
-                placeholder="50200012345678"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.accountNumber ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.accountNumber && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.accountNumber}</p>
-              )}
-            </div>
-
-            {/* IFSC Code */}
-            <div>
-              <label htmlFor="ifscCode" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                IFSC Code <span className="text-red-500">*</span>
-              </label>
-              <input
-                id="ifscCode"
-                type="text"
-                maxLength={11}
-                value={formData.bankDetails.ifscCode}
-                onChange={(e) =>
-                  updateField("bankDetails", {
-                    ...formData.bankDetails,
-                    ifscCode: e.target.value.toUpperCase(),
-                  })
-                }
-                placeholder="HDFC0000421"
-                className={`h-11 w-full rounded-xl border px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition ${
-                  errors.ifscCode ? "border-red-500 bg-red-50/30" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.ifscCode && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.ifscCode}</p>
-              )}
-            </div>
-
-            {/* UPI ID (Optional) */}
-            <div>
-              <label htmlFor="upiId" className="block text-xs font-semibold text-gray-700 mb-1.5">
-                UPI ID <span className="text-gray-400 font-normal">(Optional)</span>
-              </label>
-              <input
-                id="upiId"
-                type="text"
-                value={formData.bankDetails.upiId || ""}
-                onChange={(e) =>
-                  updateField("bankDetails", {
-                    ...formData.bankDetails,
-                    upiId: e.target.value,
-                  })
-                }
-                placeholder="lakshmiagro@okhdfcbank"
-                className="h-11 w-full rounded-xl border border-gray-200 px-3.5 text-sm font-medium text-gray-800 placeholder-gray-400 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
-              />
-            </div>
-
-            {/* Accept COD Toggle */}
-            <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50/70 p-3.5">
-              <div className="flex flex-col">
-                <span className="text-xs font-bold text-gray-800">
-                  Accept Cash on Delivery (COD)
-                </span>
-                <span className="text-[11px] text-gray-500">
-                  Allow nearby farmers to pay upon delivery or collection.
-                </span>
-              </div>
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
               <button
                 type="button"
-                role="switch"
-                aria-checked={formData.acceptCod}
-                onClick={() => updateField("acceptCod", !formData.acceptCod)}
-                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                  formData.acceptCod ? "bg-[#24833A]" : "bg-gray-300"
-                }`}
+                onClick={() => setStep(1)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
               >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                    formData.acceptCod ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
+                <ArrowLeft size={14} />
+                <span>{t("common.back") || "Back"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (validateStep2()) setStep(3);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#24833A] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#1e6e30] cursor-pointer"
+              >
+                <span>{t("common.next") || "Next"}</span>
+                <ArrowRight size={15} />
               </button>
             </div>
+          </>
+        )}
 
-            {/* Terms and Conditions Checkbox */}
-            <div>
-              <label className="flex items-start gap-2.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formData.termsAccepted}
-                  onChange={(e) => updateField("termsAccepted", e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#24833A] focus:ring-[#24833A]"
-                />
-                <span className="text-xs text-gray-600 leading-relaxed">
-                  I agree to the RaituSevak360 Seller Terms of Service, Fair Pricing Policy, and Agricultural Quality Guarantee.
+        {step === 3 && (
+          <>
+            <div className="rounded-2xl border border-gray-100 bg-gray-50/70 p-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-gray-900">
+                  {t("seller.profileSetup.reviewHeading") || "Review Your Profile"}
+                </h2>
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                  {t("seller.profileSetup.notVerifiedBadge") || "Not Verified"}
                 </span>
-              </label>
-              {errors.terms && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{errors.terms}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-2 flex items-center gap-3">
-            <Button
-              variant="secondary"
-              size="md"
-              className="flex-1"
-              onClick={handleBack}
-            >
-              {t("common.back")}
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              className="flex-2"
-              onClick={handleNext}
-            >
-              {t("seller.onboarding.completeRegistration")}
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* ================= STEP 6: REGISTRATION SUCCESS ================= */}
-      {step === 6 && (
-        <div className="flex flex-col items-center gap-5 rounded-2xl border border-[#24833A]/20 bg-white p-6 sm:p-8 text-center shadow-md animate-in fade-in zoom-in-95 duration-200">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#E4F0DD] text-[#24833A] shadow-inner">
-            <CheckCircle2 size={48} strokeWidth={2.4} />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#24833A] self-center">
-              <ShieldCheck size={14} /> Verification Underway
-            </span>
-            <h2 className="text-2xl font-black text-[#174D25] tracking-tight">
-              Registration Successful!
-            </h2>
-            <p className="text-xs text-gray-600 max-w-sm mx-auto leading-relaxed">
-              Your business application has been received and is currently under verification by our agro-audit team.
-            </p>
-          </div>
-
-          {/* Registration Summary Card */}
-          <div className="w-full rounded-xl border border-[#24833A]/30 bg-[#F4FBF5] p-4 text-left">
-            <div className="flex items-center justify-between border-b border-[#24833A]/10 pb-2.5 mb-2.5">
-              <span className="text-xs text-gray-500 font-medium">Registration ID</span>
-              <span className="text-xs font-mono font-bold text-[#174D25]">
-                {lastRegistrationResult?.registrationId || "RS360-VND-849201"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between border-b border-[#24833A]/10 pb-2.5 mb-2.5">
-              <span className="text-xs text-gray-500 font-medium">Business Name</span>
-              <span className="text-xs font-bold text-gray-800 truncate max-w-[180px]">
-                {formData.businessName || "Sri Lakshmi Venkateswara Agro"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between border-b border-[#24833A]/10 pb-2.5 mb-2.5">
-              <span className="text-xs text-gray-500 font-medium">Submitted On</span>
-              <span className="text-xs font-semibold text-gray-700">
-                {lastRegistrationResult?.submittedAt || "03 Oct 2026"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-gray-500 font-medium">Estimated Time</span>
-              <span className="text-xs font-bold text-[#24833A]">
-                {lastRegistrationResult?.estimatedVerificationDays || "24-48 business hours"}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2.5 w-full mt-2">
-            <Button
-              variant="primary"
-              size="lg"
-              fullWidth
-              onClick={() => router.push("/dashboard")}
-            >
-              Go to Dashboard
-            </Button>
-            <Button
-              variant="outline"
-              size="md"
-              fullWidth
-              onClick={() => setShowStatusModal(true)}
-              leftIcon={<Eye size={14} />}
-            >
-              Track Verification Status
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {/* Verification Status Modal */}
-      {showStatusModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs animate-in fade-in duration-150"
-        >
-          <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl border border-[#24833A]/20">
-            <button
-              type="button"
-              onClick={() => setShowStatusModal(false)}
-              className="absolute right-4 top-4 rounded-full p-1.5 text-gray-400 hover:bg-gray-100 transition"
-              aria-label="Close"
-            >
-              <X size={18} />
-            </button>
-
-            <div className="flex items-center gap-3 mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A]">
-                <ShieldCheck size={24} />
               </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div>
+                  <span className="text-gray-400 block text-[11px]">Seller Type</span>
+                  <span className="font-bold text-gray-900">{sellerType}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block text-[11px]">Shop / Provider Name</span>
+                  <span className="font-bold text-gray-900">{businessName || "-"}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block text-[11px]">Contact Mobile</span>
+                  <span className="font-bold text-gray-900">{mobile || "-"}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block text-[11px]">Location</span>
+                  <span className="font-bold text-gray-900 inline-flex items-center gap-1">
+                    <MapPin size={12} className="text-[#24833A]" />
+                    {formatListingLocation({
+                      village,
+                      mandal,
+                      district,
+                      state: stateName,
+                    })}
+                  </span>
+                </div>
+              </div>
+
               <div>
-                <h3 className="text-base font-bold text-[#174D25]">Verification Status</h3>
-                <p className="text-[11px] text-gray-500 font-mono">
-                  {lastRegistrationResult?.registrationId || "RS360-VND-849201"}
-                </p>
+                <span className="text-gray-400 block text-[11px]">Services Offered</span>
+                <span className="text-xs font-bold text-gray-900">
+                  {businessCategories.join(", ")}
+                </span>
               </div>
             </div>
 
-            <div className="space-y-3 py-2">
-              <div className="flex items-start gap-3">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[#24833A] mt-0.5">
-                  <Check size={14} strokeWidth={3} />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-gray-800">Application Submitted</h4>
-                  <p className="text-[11px] text-gray-500">Business details & documents received</p>
-                </div>
-              </div>
+            <label className="flex items-start gap-2.5 rounded-xl border border-[#24833A]/20 bg-[#F4FBF5] p-3.5 text-xs text-gray-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={publicContactConsent}
+                onChange={(e) => setPublicContactConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[#24833A]"
+              />
+              <span>
+                {t("seller.contactConsentLabel") ||
+                  "Allow farmers on RaituSevak360 to view my authorized contact mobile and WhatsApp numbers on listings I publish."}
+              </span>
+            </label>
 
-              <div className="flex items-start gap-3">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 mt-0.5">
-                  <RefreshCw size={12} className="animate-spin" />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-gray-800">Document Verification</h4>
-                  <p className="text-[11px] text-gray-500">Aadhaar, GST & Storefront check in progress</p>
-                </div>
-              </div>
-
-              <div className="flex items-start gap-3 opacity-60">
-                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-400 mt-0.5">
-                  <ShieldCheck size={14} />
-                </div>
-                <div>
-                  <h4 className="text-xs font-bold text-gray-600">Verified Seller Badge</h4>
-                  <p className="text-[11px] text-gray-400">Store will go live across RaituSevak360</p>
-                </div>
-              </div>
+            <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
+              >
+                <ArrowLeft size={14} />
+                <span>{t("common.back") || "Back"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveProfile}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#24833A] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#1e6e30] cursor-pointer"
+              >
+                <CheckCircle2 size={15} />
+                <span>{t("seller.profileSetup.saveBtn") || "Save Business Profile"}</span>
+              </button>
             </div>
-
-            <Button
-              variant="primary"
-              size="md"
-              fullWidth
-              className="mt-5"
-              onClick={() => setShowStatusModal(false)}
-            >
-              Got it
-            </Button>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

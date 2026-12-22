@@ -1,20 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  X,
-  Trees,
-  CheckCircle2,
-  Droplets,
-  Layers,
-  MapPin,
-  ShieldCheck,
-  Plus,
-  AlertCircle,
-  Clock,
-} from "lucide-react";
+import { X, Trees, CheckCircle2, AlertCircle, ImagePlus, Trash2 } from "lucide-react";
 import { LandPlot, SoilType } from "@/types/land";
 import { useCartStore } from "@/store/cart-store";
+import { useAuthStore } from "@/store/auth-store";
+import { normalizeIndianPhone } from "@/lib/contact";
+import { SUPPORTED_STATES } from "@/lib/locations";
 
 interface ListLandModalProps {
   isOpen: boolean;
@@ -50,27 +42,40 @@ export default function ListLandModal({
   onSuccess,
   existingListing,
 }: ListLandModalProps) {
+  const user = useAuthStore((state) => state.user);
   const addMyLandListing = useCartStore((state) => state.addMyLandListing);
   const updateMyLandListing = useCartStore((state) => state.updateMyLandListing);
-  const deliveryAddress = useCartStore((state) => state.deliveryAddress);
 
   const [title, setTitle] = useState("");
   const [acreage, setAcreage] = useState<number>(4.5);
   const [soilType, setSoilType] = useState<SoilType>("black_cotton");
   const [irrigation, setIrrigation] = useState("");
-  const [waterAvailability, setWaterAvailability] = useState("Dedicated Borewell with 3-phase pump");
-  const [suitableCrops, setSuitableCrops] = useState<string[]>(["Paddy", "Cotton"]);
+  const [waterAvailability, setWaterAvailability] = useState(
+    "Dedicated Borewell with 3-phase pump"
+  );
+  const [suitableCrops, setSuitableCrops] = useState<string[]>([
+    "Paddy",
+    "Cotton",
+  ]);
   const [pricePerAcrePerYear, setPricePerAcrePerYear] = useState<number>(30000);
   const [rentalPeriod, setRentalPeriod] = useState("1 Year renewable lease");
-  const [availability, setAvailability] = useState<"available" | "reserved" | "leased">("available");
-  const [roadAccess, setRoadAccess] = useState("Direct Tractor Road with All-Weather Bund Track");
+  const [availability, setAvailability] = useState<
+    "available" | "reserved" | "leased"
+  >("available");
+  const [roadAccess, setRoadAccess] = useState(
+    "Direct Tractor Road with Bund Track"
+  );
   const [fenced, setFenced] = useState(true);
-  const [location, setLocation] = useState("");
-  const [mandal, setMandal] = useState("");
-  const [district, setDistrict] = useState("");
+  const [stateName, setStateName] = useState("Telangana");
+  const [district, setDistrict] = useState("Warangal");
+  const [mandal, setMandal] = useState("Kazipet");
+  const [village, setVillage] = useState("");
   const [description, setDescription] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [ownerPhone, setOwnerPhone] = useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState("");
+  const [contactConsent, setContactConsent] = useState(true);
+  const [imageUrl, setImageUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -80,44 +85,50 @@ export default function ListLandModal({
       setAcreage(existingListing.acreage || 4.5);
       setSoilType(existingListing.soilType || "black_cotton");
       setIrrigation(existingListing.irrigation || "");
-      setWaterAvailability(existingListing.waterSource || "Dedicated Borewell with 3-phase pump");
+      setWaterAvailability(
+        existingListing.waterSource || "Dedicated Borewell with 3-phase pump"
+      );
       setSuitableCrops(existingListing.suitableCrops || ["Paddy", "Cotton"]);
       setPricePerAcrePerYear(existingListing.pricePerAcrePerYear || 30000);
       setRentalPeriod(existingListing.leaseTerms || "1 Year renewable lease");
       setAvailability(existingListing.availability || "available");
       setRoadAccess(existingListing.roadAccess || "Direct Tractor Road");
       setFenced(existingListing.fenced ?? true);
-      setLocation(existingListing.location || "");
-      setMandal(existingListing.mandal || "");
+      setStateName(existingListing.state || "Telangana");
       setDistrict(existingListing.district || "");
-      setDescription(existingListing.leaseTerms || "");
-      setOwnerName(existingListing.ownerName || "");
-      setOwnerPhone(existingListing.ownerPhone || "");
+      setMandal(existingListing.mandal || "");
+      setVillage(existingListing.village || existingListing.location || "");
+      setDescription(existingListing.description || existingListing.leaseTerms || "");
+      setOwnerName(existingListing.ownerName || user?.name || "");
+      setOwnerPhone(existingListing.ownerPhone || user?.mobile || "");
+      setWhatsappPhone(existingListing.whatsappPhone || existingListing.ownerPhone || "");
+      setContactConsent(existingListing.contactConsent !== false);
+      setImageUrl(existingListing.image || existingListing.images?.[0] || "");
     } else {
-      setTitle("Prime Irrigated Agricultural Farmland");
+      setTitle("");
       setAcreage(4.5);
       setSoilType("black_cotton");
-      setIrrigation("Dedicated Borewell + Canal Rights");
+      setIrrigation("Borewell + Canal Rights");
       setWaterAvailability("Dedicated Borewell with 3-phase pump");
       setSuitableCrops(["Paddy", "Cotton", "Chilli"]);
       setPricePerAcrePerYear(30000);
-      setRentalPeriod("1 to 2 Years renewable lease • 20% advance security deposit");
+      setRentalPeriod("1 Year renewable lease");
       setAvailability("available");
-      setRoadAccess("Direct Tractor Road Access with All-Weather Bund Track");
+      setRoadAccess("Direct Tractor Road Access");
       setFenced(true);
-      setLocation(
-        deliveryAddress
-          ? `${deliveryAddress.village}, ${deliveryAddress.mandal}`
-          : "Madikonda, Kazipet"
-      );
-      setMandal(deliveryAddress?.mandal || "Kazipet");
-      setDistrict(deliveryAddress?.district || "Warangal");
-      setDescription("Highly fertile plot with continuous water rights, suitable for high-yield paddy and commercial crops.");
-      setOwnerName(deliveryAddress?.fullName || "Ramesh Kumar Reddy");
-      setOwnerPhone(deliveryAddress?.phone || "+91 98765 43210");
+      setStateName("Telangana");
+      setDistrict("");
+      setMandal("");
+      setVillage("");
+      setDescription("");
+      setOwnerName(user?.name || "");
+      setOwnerPhone(user?.mobile || "");
+      setWhatsappPhone("");
+      setContactConsent(true);
+      setImageUrl("");
     }
     setErrors({});
-  }, [existingListing, deliveryAddress, isOpen]);
+  }, [existingListing, user, isOpen]);
 
   if (!isOpen) return null;
 
@@ -129,7 +140,24 @@ export default function ListLandModal({
 
   const getSoilTypeName = (type: SoilType) => {
     const found = SOIL_OPTIONS.find((s) => s.id === type);
-    return found ? found.label : "Fertile Agricultural Soil";
+    return found ? found.label : "Agricultural Soil";
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setErrors((prev) => ({ ...prev, image: "Photo must be under 2 MB" }));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageUrl(reader.result);
+        setErrors((prev) => ({ ...prev, image: "" }));
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const validate = (): boolean => {
@@ -138,29 +166,35 @@ export default function ListLandModal({
     if (!title.trim()) {
       newErrors.title = "Land title is required";
     }
-
-    if (!location.trim()) {
-      newErrors.location = "Location / Village is required";
+    if (!district.trim() || !mandal.trim()) {
+      newErrors.location = "District and mandal are required";
     }
-
     if (acreage <= 0 || isNaN(acreage)) {
       newErrors.acreage = "Acreage must be greater than 0";
     }
-
     if (!soilType) {
       newErrors.soilType = "Please select a valid soil type";
     }
-
     if (pricePerAcrePerYear <= 0 || isNaN(pricePerAcrePerYear)) {
       newErrors.pricePerAcrePerYear = "Annual rental price must be greater than ₹0";
     }
-
     if (!rentalPeriod.trim()) {
       newErrors.rentalPeriod = "Rental period / lease terms are required";
     }
+    if (!ownerName.trim()) {
+      newErrors.ownerName = "Landowner name is required";
+    }
 
-    if (!availability) {
-      newErrors.availability = "Availability status is required";
+    const normalizedPhone = normalizeIndianPhone(ownerPhone);
+    if (contactConsent && !normalizedPhone) {
+      newErrors.ownerPhone =
+        "Enter a valid 10-digit mobile number or uncheck contact sharing consent";
+    } else if (ownerPhone.trim() && !normalizedPhone) {
+      newErrors.ownerPhone = "Enter a valid 10-digit Indian mobile number";
+    }
+
+    if (whatsappPhone.trim() && !normalizeIndianPhone(whatsappPhone)) {
+      newErrors.whatsappPhone = "Enter a valid 10-digit WhatsApp mobile number";
     }
 
     setErrors(newErrors);
@@ -177,33 +211,48 @@ export default function ListLandModal({
     setIsSubmitting(true);
 
     const landId = existingListing?.id || `lnd-user-${Date.now()}`;
+    const validPhone = normalizeIndianPhone(ownerPhone) || undefined;
+    const validWhatsapp = normalizeIndianPhone(whatsappPhone) || validPhone;
+    const cleanLocation = [village.trim(), mandal.trim(), district.trim(), stateName]
+      .filter(Boolean)
+      .join(", ");
 
     const plotData: LandPlot = {
       id: landId,
       title: title.trim(),
-      location: location.trim(),
-      mandal: mandal.trim() || "Kazipet",
-      district: district.trim() || "Warangal",
-      state: "Telangana",
+      location: cleanLocation,
+      village: village.trim() || undefined,
+      mandal: mandal.trim(),
+      district: district.trim(),
+      state: stateName,
       acreage: Number(acreage),
       soilType,
       soilTypeName: getSoilTypeName(soilType),
-      irrigation: irrigation.trim() || "Borewell with 3-phase power",
-      suitableCrops: suitableCrops.length > 0 ? suitableCrops : ["Paddy", "Vegetables"],
+      irrigation: irrigation.trim() || "Borewell / Canal irrigation",
+      suitableCrops:
+        suitableCrops.length > 0 ? suitableCrops : ["Paddy", "Vegetables"],
       pricePerAcrePerYear: Number(pricePerAcrePerYear),
       pricePerSeason: Math.round(Number(pricePerAcrePerYear) / 2),
-      roadAccess: roadAccess.trim() || "All-Weather Tractor Bund Road",
+      roadAccess: roadAccess.trim() || "Agricultural approach road",
       leaseTerms: rentalPeriod.trim(),
-      waterSource: waterAvailability.trim() || "Continuous Electric Borewell",
+      waterSource: waterAvailability.trim() || "Borewell supply",
       fenced,
-      verifiedOwner: existingListing?.verifiedOwner ?? false,
-      verificationStatus: existingListing?.verificationStatus ?? "pending_verification",
-      isActive: existingListing?.isActive !== undefined ? existingListing.isActive : true,
-      ownerName: ownerName.trim() || "Ramesh Kumar Reddy",
-      ownerPhone: ownerPhone.trim() || "+91 98765 43210",
+      description:
+        description.trim() ||
+        `${acreage} Acres ${getSoilTypeName(soilType)} plot in ${mandal.trim()}, ${district.trim()}.`,
+      isActive:
+        existingListing?.isActive !== undefined ? existingListing.isActive : true,
+      ownerName: ownerName.trim(),
+      ownerPhone: contactConsent ? validPhone : undefined,
+      whatsappPhone: contactConsent ? validWhatsapp : undefined,
+      contactConsent,
+      image: imageUrl || "/images/listings/farmland.svg",
+      images: imageUrl ? [imageUrl] : undefined,
       availability,
+      lastUpdated: new Date().toISOString().split("T")[0],
+      ownerUserId: existingListing?.ownerUserId || user?.id,
       isMyListing: true,
-      featured: true,
+      isSample: false,
     };
 
     if (existingListing) {
@@ -215,7 +264,7 @@ export default function ListLandModal({
     setTimeout(() => {
       setIsSubmitting(false);
       onSuccess(plotData);
-    }, 350);
+    }, 200);
   };
 
   return (
@@ -230,26 +279,17 @@ export default function ListLandModal({
         className="w-full max-w-lg rounded-2xl border border-gray-200 bg-white p-5 sm:p-6 shadow-2xl animate-in zoom-in-95 duration-150 my-6"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-100 pb-3.5">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-[#174D25]">
               <Trees size={24} />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h2
-                  id="list-land-title"
-                  className="text-base font-bold text-gray-900"
-                >
-                  {existingListing ? "Edit Farmland Listing" : "List Farmland for Lease"}
-                </h2>
-                <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-                  Landlord Mode
-                </span>
-              </div>
+              <h2 id="list-land-title" className="text-base font-bold text-gray-900">
+                {existingListing ? "Edit Farmland Listing" : "List Farmland for Lease"}
+              </h2>
               <p className="text-xs text-gray-500">
-                Offer your agricultural plot for lease to verified local tenant farmers
+                Publish plot details for direct farmer calls and WhatsApp inquiries
               </p>
             </div>
           </div>
@@ -264,24 +304,16 @@ export default function ListLandModal({
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-3.5 max-h-[65vh] overflow-y-auto pr-1">
-          {/* Status Notice */}
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs text-amber-900">
-            <div className="flex items-start gap-2">
-              <Clock size={16} className="text-amber-700 mt-0.5 flex-shrink-0" />
-              <div>
-                <span className="font-bold">Listing Status: Pending Verification</span>
-                <p className="text-[11px] text-amber-800/90 mt-0.5">
-                  Your listing will be visible in development mode. Government/revenue survey records will be verified upon formal tenant lease agreement.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Land Name / Title */}
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="mt-4 flex flex-col gap-3.5 max-h-[65vh] overflow-y-auto pr-1"
+        >
           <div>
-            <label htmlFor="land-title-input" className="block text-xs font-bold text-gray-700 mb-1">
+            <label
+              htmlFor="land-title-input"
+              className="block text-xs font-bold text-gray-700 mb-1"
+            >
               Farmland Title / Name *
             </label>
             <input
@@ -292,7 +324,7 @@ export default function ListLandModal({
                 setTitle(e.target.value);
                 if (errors.title) setErrors((prev) => ({ ...prev, title: "" }));
               }}
-              placeholder="e.g. Prime Irrigated Black Cotton Land"
+              placeholder="e.g. Irrigated Black Cotton Plot near Canal"
               className={`h-10 w-full rounded-xl border bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:outline-none ${
                 errors.title ? "border-rose-500" : "border-gray-200 focus:border-[#24833A]"
               }`}
@@ -305,56 +337,100 @@ export default function ListLandModal({
             )}
           </div>
 
-          {/* Location & Mandal */}
+          {/* State, District, Mandal, Village */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="land-loc-input" className="block text-xs font-bold text-gray-700 mb-1">
-                Village Location *
+              <label
+                htmlFor="land-state-select"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                State *
               </label>
-              <input
-                id="land-loc-input"
-                type="text"
-                value={location}
-                onChange={(e) => {
-                  setLocation(e.target.value);
-                  if (errors.location) setErrors((prev) => ({ ...prev, location: "" }));
-                }}
-                placeholder="e.g. Madikonda"
-                className={`h-10 w-full rounded-xl border bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:outline-none ${
-                  errors.location ? "border-rose-500" : "border-gray-200 focus:border-[#24833A]"
-                }`}
-              />
-              {errors.location && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
-                  <AlertCircle size={12} />
-                  <span>{errors.location}</span>
-                </p>
-              )}
+              <select
+                id="land-state-select"
+                value={stateName}
+                onChange={(e) => setStateName(e.target.value)}
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+              >
+                {SUPPORTED_STATES.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
-              <label htmlFor="land-mandal-input" className="block text-xs font-bold text-gray-700 mb-1">
-                Mandal & District
+              <label
+                htmlFor="land-district-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                District *
+              </label>
+              <input
+                id="land-district-input"
+                type="text"
+                value={district}
+                onChange={(e) => {
+                  setDistrict(e.target.value);
+                  if (errors.location) setErrors((prev) => ({ ...prev, location: "" }));
+                }}
+                placeholder="e.g. Warangal"
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="land-mandal-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Mandal *
               </label>
               <input
                 id="land-mandal-input"
                 type="text"
-                value={`${mandal}, ${district}`}
+                value={mandal}
                 onChange={(e) => {
-                  const parts = e.target.value.split(",");
-                  setMandal(parts[0]?.trim() || "");
-                  if (parts[1]) setDistrict(parts[1]?.trim() || "");
+                  setMandal(e.target.value);
+                  if (errors.location) setErrors((prev) => ({ ...prev, location: "" }));
                 }}
-                placeholder="Kazipet, Warangal"
+                placeholder="e.g. Kazipet"
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="land-loc-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Village (optional)
+              </label>
+              <input
+                id="land-loc-input"
+                type="text"
+                value={village}
+                onChange={(e) => setVillage(e.target.value)}
+                placeholder="e.g. Madikonda"
                 className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
             </div>
           </div>
+          {errors.location && (
+            <p className="flex items-center gap-1 text-[11px] font-semibold text-rose-600">
+              <AlertCircle size={12} />
+              <span>{errors.location}</span>
+            </p>
+          )}
 
           {/* Acreage & Soil Type */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="land-acre-input" className="block text-xs font-bold text-gray-700 mb-1">
+              <label
+                htmlFor="land-acre-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
                 Total Acreage (Acres) *
               </label>
               <input
@@ -372,16 +448,13 @@ export default function ListLandModal({
                   errors.acreage ? "border-rose-500" : "border-gray-200 focus:border-[#24833A]"
                 }`}
               />
-              {errors.acreage && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
-                  <AlertCircle size={12} />
-                  <span>{errors.acreage}</span>
-                </p>
-              )}
             </div>
 
             <div>
-              <label htmlFor="land-soil-input" className="block text-xs font-bold text-gray-700 mb-1">
+              <label
+                htmlFor="land-soil-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
                 Soil Classification *
               </label>
               <select
@@ -399,10 +472,13 @@ export default function ListLandModal({
             </div>
           </div>
 
-          {/* Irrigation Source & Water Availability */}
+          {/* Irrigation & Water Source */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="land-irrig-input" className="block text-xs font-bold text-gray-700 mb-1">
+              <label
+                htmlFor="land-irrig-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
                 Irrigation Source
               </label>
               <input
@@ -410,13 +486,16 @@ export default function ListLandModal({
                 type="text"
                 value={irrigation}
                 onChange={(e) => setIrrigation(e.target.value)}
-                placeholder="e.g. Borewell + Canal Rights"
+                placeholder="e.g. Borewell + Canal"
                 className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
             </div>
 
             <div>
-              <label htmlFor="land-water-input" className="block text-xs font-bold text-gray-700 mb-1">
+              <label
+                htmlFor="land-water-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
                 Water Availability
               </label>
               <input
@@ -424,7 +503,6 @@ export default function ListLandModal({
                 type="text"
                 value={waterAvailability}
                 onChange={(e) => setWaterAvailability(e.target.value)}
-                placeholder="e.g. Year-round 3-phase pump"
                 className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
             </div>
@@ -433,7 +511,7 @@ export default function ListLandModal({
           {/* Suitable Crops Chips */}
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">
-              Suitable Recommended Crops
+              Suitable Crops
             </label>
             <div className="flex flex-wrap gap-1.5">
               {CROPS_OPTIONS.map((crop) => {
@@ -457,125 +535,104 @@ export default function ListLandModal({
             </div>
           </div>
 
-          {/* Rental Price & Rental Period */}
+          {/* Indicative Annual Price & Lease Terms */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="land-price-input" className="block text-xs font-bold text-gray-700 mb-1">
-                Annual Rental Price (₹/acre/year) *
+              <label
+                htmlFor="land-price-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Indicative Annual Rent (₹/acre/year) *
               </label>
               <input
                 id="land-price-input"
                 type="number"
                 step="500"
-                min="5000"
-                max="200000"
+                min="1000"
                 value={pricePerAcrePerYear}
-                onChange={(e) => {
-                  setPricePerAcrePerYear(Number(e.target.value));
-                  if (errors.pricePerAcrePerYear) setErrors((prev) => ({ ...prev, pricePerAcrePerYear: "" }));
-                }}
-                className={`h-10 w-full rounded-xl border bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:outline-none font-bold text-[#174D25] ${
-                  errors.pricePerAcrePerYear ? "border-rose-500" : "border-gray-200 focus:border-[#24833A]"
-                }`}
+                onChange={(e) => setPricePerAcrePerYear(Number(e.target.value))}
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs font-bold text-[#174D25] focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
-              {errors.pricePerAcrePerYear && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
-                  <AlertCircle size={12} />
-                  <span>{errors.pricePerAcrePerYear}</span>
-                </p>
-              )}
             </div>
 
             <div>
-              <label htmlFor="land-period-input" className="block text-xs font-bold text-gray-700 mb-1">
-                Rental Period / Lease Terms *
+              <label
+                htmlFor="land-period-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Lease Terms *
               </label>
               <input
                 id="land-period-input"
                 type="text"
                 value={rentalPeriod}
-                onChange={(e) => {
-                  setRentalPeriod(e.target.value);
-                  if (errors.rentalPeriod) setErrors((prev) => ({ ...prev, rentalPeriod: "" }));
-                }}
+                onChange={(e) => setRentalPeriod(e.target.value)}
                 placeholder="e.g. 1 Year renewable lease"
-                className={`h-10 w-full rounded-xl border bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:outline-none ${
-                  errors.rentalPeriod ? "border-rose-500" : "border-gray-200 focus:border-[#24833A]"
-                }`}
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
-              {errors.rentalPeriod && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
-                  <AlertCircle size={12} />
-                  <span>{errors.rentalPeriod}</span>
-                </p>
-              )}
             </div>
           </div>
 
-          {/* Availability Status */}
+          {/* Availability */}
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">
-              Plot Lease Availability *
+              Plot Availability *
             </label>
             <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setAvailability("available")}
-                className={`rounded-xl p-2 text-center text-xs font-bold border transition cursor-pointer ${
-                  availability === "available"
-                    ? "bg-emerald-50 border-[#24833A] text-[#174D25] shadow-2xs"
-                    : "bg-gray-50 border-gray-200 text-gray-600"
-                }`}
-              >
-                ● Available
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAvailability("reserved")}
-                className={`rounded-xl p-2 text-center text-xs font-bold border transition cursor-pointer ${
-                  availability === "reserved"
-                    ? "bg-amber-50 border-amber-400 text-amber-900 shadow-2xs"
-                    : "bg-gray-50 border-gray-200 text-gray-600"
-                }`}
-              >
-                ◐ Reserved
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAvailability("leased")}
-                className={`rounded-xl p-2 text-center text-xs font-bold border transition cursor-pointer ${
-                  availability === "leased"
-                    ? "bg-gray-200 border-gray-400 text-gray-800 shadow-2xs"
-                    : "bg-gray-50 border-gray-200 text-gray-600"
-                }`}
-              >
-                ○ Leased Out
-              </button>
+              {(["available", "reserved", "leased"] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setAvailability(status)}
+                  className={`rounded-xl p-2 text-center text-xs font-bold border capitalize transition cursor-pointer ${
+                    availability === status
+                      ? "bg-emerald-50 border-[#24833A] text-[#174D25] shadow-2xs"
+                      : "bg-gray-50 border-gray-200 text-gray-600"
+                  }`}
+                >
+                  {status === "leased" ? "Leased Out" : status}
+                </button>
+              ))}
             </div>
           </div>
 
-          {/* Road Access & Description */}
-          <div>
-            <label htmlFor="land-road-input" className="block text-xs font-bold text-gray-700 mb-1">
-              Road Access & Machinery Capability
+          {/* Road Access & Fencing */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+            <div>
+              <label
+                htmlFor="land-road-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Road Access
+              </label>
+              <input
+                id="land-road-input"
+                type="text"
+                value={roadAccess}
+                onChange={(e) => setRoadAccess(e.target.value)}
+                className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 pt-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={fenced}
+                onChange={(e) => setFenced(e.target.checked)}
+                className="h-4 w-4 accent-[#24833A]"
+              />
+              <span>Boundary Fenced</span>
             </label>
-            <input
-              id="land-road-input"
-              type="text"
-              value={roadAccess}
-              onChange={(e) => setRoadAccess(e.target.value)}
-              placeholder="e.g. Direct Tractor Road with Bund Track"
-              className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
-            />
           </div>
 
-          {/* Owner Info */}
+          {/* Owner Contact Info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="land-owner-input" className="block text-xs font-bold text-gray-700 mb-1">
-                Landowner Name
+              <label
+                htmlFor="land-owner-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Landowner Name *
               </label>
               <input
                 id="land-owner-input"
@@ -584,21 +641,111 @@ export default function ListLandModal({
                 onChange={(e) => setOwnerName(e.target.value)}
                 className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
+              {errors.ownerName && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                  {errors.ownerName}
+                </p>
+              )}
             </div>
 
             <div>
-              <label htmlFor="land-phone-input" className="block text-xs font-bold text-gray-700 mb-1">
-                Contact Phone
+              <label
+                htmlFor="land-phone-input"
+                className="block text-xs font-bold text-gray-700 mb-1"
+              >
+                Contact Mobile (10-digit)
               </label>
               <input
                 id="land-phone-input"
                 type="tel"
                 value={ownerPhone}
                 onChange={(e) => setOwnerPhone(e.target.value)}
+                placeholder="10-digit mobile number"
                 className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
               />
+              {errors.ownerPhone && (
+                <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                  {errors.ownerPhone}
+                </p>
+              )}
             </div>
           </div>
+
+          <div>
+            <label
+              htmlFor="land-whatsapp-input"
+              className="block text-xs font-bold text-gray-700 mb-1"
+            >
+              WhatsApp Number (optional)
+            </label>
+            <input
+              id="land-whatsapp-input"
+              type="tel"
+              value={whatsappPhone}
+              onChange={(e) => setWhatsappPhone(e.target.value)}
+              placeholder="Leave blank if same as mobile"
+              className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+            />
+            {errors.whatsappPhone && (
+              <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                {errors.whatsappPhone}
+              </p>
+            )}
+          </div>
+
+          {/* Optional Farmland Photo Upload */}
+          <div>
+            <label className="block text-xs font-bold text-gray-700 mb-1">
+              Farmland Photo (optional)
+            </label>
+            <div className="flex items-center gap-3">
+              {imageUrl ? (
+                <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageUrl}
+                    alt="Farmland preview"
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl("")}
+                    aria-label="Remove land photo"
+                    className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white hover:bg-black cursor-pointer"
+                  >
+                    <Trash2 size={11} />
+                  </button>
+                </div>
+              ) : null}
+              <label className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[#24833A]/50 bg-[#F4FBF5] px-3.5 py-2 text-xs font-semibold text-[#174D25] hover:bg-[#E4F0DD] cursor-pointer">
+                <ImagePlus size={15} />
+                <span>{imageUrl ? "Change Photo" : "Upload Plot Photo"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {errors.image && (
+              <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                {errors.image}
+              </p>
+            )}
+          </div>
+
+          <label className="flex items-start gap-2.5 rounded-xl border border-[#24833A]/20 bg-[#F4FBF5] p-3 text-xs text-gray-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={contactConsent}
+              onChange={(e) => setContactConsent(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[#24833A]"
+            />
+            <span>
+              I authorize RaituSevak360 to display my contact number for direct farmer phone calls and WhatsApp inquiries about this plot.
+            </span>
+          </label>
 
           {/* Form Actions */}
           <div className="mt-2 flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
@@ -621,7 +768,7 @@ export default function ListLandModal({
                   ? "Saving..."
                   : existingListing
                   ? "Update Listing"
-                  : "Submit & List Land"}
+                  : "Publish Land Listing"}
               </span>
             </button>
           </div>

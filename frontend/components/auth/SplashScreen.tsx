@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sprout } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useAuthStore } from "@/store/auth-store";
+import AuthBackground from "./AuthBackground";
+import BrandLogo from "./BrandLogo";
 
 interface SplashScreenProps {
   autoRedirect?: boolean;
@@ -15,7 +16,7 @@ interface SplashScreenProps {
 export default function SplashScreen({
   autoRedirect = true,
   redirectUrl = "/language-selection",
-  delayMs = 2600,
+  delayMs = 2400,
 }: SplashScreenProps) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -24,47 +25,39 @@ export default function SplashScreen({
   const selectedRole = useAuthStore((state) => state.selectedRole);
   const [isTransitioning, setIsTransitioning] = useState(false);
 
+  const getTargetUrl = React.useCallback(() => {
+    if (!isAuthenticated) return redirectUrl;
+    if (!user?.mobile) return "/complete-profile";
+    if (selectedRole) return "/dashboard";
+    return "/role-selection";
+  }, [isAuthenticated, redirectUrl, selectedRole, user?.mobile]);
+
   useEffect(() => {
     if (!autoRedirect) return;
 
-    // If user is already authenticated, route according to onboarding state
-    const targetUrl = isAuthenticated
-      ? !user?.mobile
-        ? "/complete-profile"
-        : selectedRole
-        ? "/dashboard"
-        : "/role-selection"
-      : redirectUrl;
-
+    const targetUrl = getTargetUrl();
     const timer = setTimeout(() => {
       setIsTransitioning(true);
       setTimeout(() => {
         router.push(targetUrl);
-      }, 300);
+      }, 220);
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [autoRedirect, delayMs, redirectUrl, router, isAuthenticated, selectedRole, user]);
+  }, [autoRedirect, delayMs, getTargetUrl, router]);
 
   const handleManualSkip = () => {
     setIsTransitioning(true);
-    const targetUrl = isAuthenticated
-      ? !user?.mobile
-        ? "/complete-profile"
-        : selectedRole
-        ? "/dashboard"
-        : "/role-selection"
-      : redirectUrl;
-    router.push(targetUrl);
+    router.push(getTargetUrl());
   };
 
   return (
     <div
       onClick={handleManualSkip}
       className={`
-        relative flex min-h-screen w-full flex-col justify-between
-        bg-[#174D25] px-6 py-10 text-white transition-opacity duration-300
-        cursor-pointer select-none overflow-hidden
+        relative flex min-h-screen min-h-[100dvh] w-full max-w-full flex-col justify-between
+        px-6 py-8 text-white transition-opacity duration-300 motion-reduce:transition-none
+        cursor-pointer select-none overflow-x-hidden overflow-y-auto
         ${isTransitioning ? "opacity-0" : "opacity-100"}
       `}
       role="button"
@@ -76,70 +69,53 @@ export default function SplashScreen({
         }
       }}
     >
-      {/* Background Subtle Gradient Overlay */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#144722]/50 to-[#0e3318]" />
+      {/* Shared agricultural field background & dark-green gradient overlay */}
+      <AuthBackground />
 
-      {/* Top Mobile Status Header Area Spacer */}
-      <div className="relative z-10 flex items-center justify-between text-xs text-emerald-200/70">
-        <span className="font-semibold tracking-wider">{t("splash.brand")}</span>
+      {/* Top Skip Control */}
+      <div className="relative z-10 flex items-center justify-end">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             handleManualSkip();
           }}
-          className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-emerald-100 hover:bg-white/20 transition"
+          className="rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/25"
         >
           {t("splash.skip")}
         </button>
       </div>
 
       {/* Center Brand Identity Section */}
-      <div className="relative z-10 flex flex-col items-center justify-center text-center">
-        {/* White Circular Badge */}
-        <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-white shadow-2xl transition-transform hover:scale-105 duration-300">
-          <Sprout
-            size={48}
-            strokeWidth={2.2}
-            className="text-[#24833A]"
-          />
+      <div className="relative z-10 mx-auto flex max-w-md flex-col items-center justify-center text-center">
+        {/* Single Clean White Circular Container holding the Transparent Original Logo */}
+        <div className="mb-6 flex h-28 w-28 items-center justify-center rounded-full bg-white p-3 shadow-[0_18px_45px_rgba(7,28,15,0.42)] transition-transform duration-300 motion-reduce:transition-none sm:h-32 sm:w-32">
+          <BrandLogo size={96} className="h-full w-full" />
         </div>
 
         {/* Brand Name */}
-        <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-white drop-shadow-sm sm:text-4xl">
           {t("splash.brand")}
         </h1>
 
         {/* Tagline */}
-        <p className="mt-2 text-sm font-semibold tracking-wide text-emerald-100">
+        <p className="mt-2.5 text-base font-bold tracking-wide text-[#FEF9C3] sm:text-lg">
           {t("splash.tagline")}
         </p>
 
-        {/* Subtagline in selected language */}
-        <p className="mt-1 text-xs font-medium text-emerald-200/80">
+        {/* Subtagline */}
+        <p className="mt-2 max-w-sm text-xs font-medium leading-relaxed text-emerald-100/95 sm:text-sm">
           {t("splash.subtagline")}
         </p>
       </div>
 
-      {/* Bottom Area: Loader Indicator, Version, Home Bar */}
-      <div className="relative z-10 flex flex-col items-center gap-6">
-        {/* Segmented Circular Ring Loader Indicator */}
-        <div className="flex items-center justify-center">
-          <div
-            className="h-8 w-8 animate-spin rounded-full border-2 border-emerald-400/25 border-t-white"
-            aria-label="Loading application"
-          />
-        </div>
-
-        {/* Version Information */}
-        <div className="text-center">
-          <p className="text-xs font-medium text-emerald-200/70">
-            {t("splash.version")}
-          </p>
-        </div>
-
-        {/* Mobile Safe-Area Bottom Bar */}
-        <div className="h-1.5 w-32 rounded-full bg-white/30" />
+      {/* Bottom Area: Subtle Loading Ring */}
+      <div className="relative z-10 flex flex-col items-center gap-4 pb-2">
+        <div
+          className="h-8 w-8 animate-spin rounded-full border-2 border-white/25 border-t-[#FEF9C3] motion-reduce:animate-none"
+          aria-label="Loading application"
+        />
+        <div className="h-1 w-28 rounded-full bg-white/25" />
       </div>
     </div>
   );

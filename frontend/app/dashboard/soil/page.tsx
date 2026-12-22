@@ -3,7 +3,6 @@
 import React from "react";
 import { TestTube, CheckCircle2, AlertCircle } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
-import BackButton from "@/components/ui/BackButton";
 
 export default function SoilPage() {
   const { t } = useTranslation();

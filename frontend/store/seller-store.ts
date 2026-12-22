@@ -83,13 +83,8 @@ export const useSellerStore = create<SellerState>()(
       equipment: INITIAL_SELLER_EQUIPMENT,
       bookings: INITIAL_EQUIPMENT_BOOKINGS,
       onboardingData: INITIAL_ONBOARDING_DATA,
-      verificationStatus: "pending_verification",
-      lastRegistrationResult: {
-        registrationId: "RS360-VND-849201",
-        submittedAt: "03 Oct 2026",
-        estimatedVerificationDays: "24-48 business hours",
-        businessName: INITIAL_ONBOARDING_DATA.businessName,
-      },
+      verificationStatus: "not_verified",
+      lastRegistrationResult: null,
 
       addOrder: (newOrder) => {
         set((state) => {
@@ -350,7 +345,8 @@ export const useSellerStore = create<SellerState>()(
       resetOnboarding: () => {
         set({
           onboardingData: { ...INITIAL_ONBOARDING_DATA },
-          verificationStatus: "unregistered",
+          verificationStatus: "not_verified",
+          lastRegistrationResult: null,
         });
       },
 

@@ -12,14 +12,28 @@ export type ProductCategory =
   | "Tractors"
   | "Harvesters"
   | "Irrigation"
-  | "Organic";
+  | "Organic"
+  | "Other Permitted";
+
+export type SellerType =
+  | "Individual"
+  | "Agricultural Shop"
+  | "Equipment Owner"
+  | "Landowner"
+  | "Other";
 
 export interface SellerOnboardingData {
+  sellerType?: SellerType;
   businessName: string;
   ownerName: string;
   mobile: string;
+  whatsappPhone?: string;
   isMobileVerified: boolean;
   email?: string;
+  state?: string;
+  district?: string;
+  mandal?: string;
+  village?: string;
   pinCode: string;
   storeAddress: string;
   locationVerified: boolean;
@@ -34,6 +48,7 @@ export interface SellerOnboardingData {
     gstFileName?: string;
     shopPhotoUploaded: boolean;
     shopPhotoFileName?: string;
+    shopPhotoDataUrl?: string;
   };
   bankDetails: {
     accountNumber: string;
@@ -41,12 +56,15 @@ export interface SellerOnboardingData {
     accountHolderName: string;
     upiId?: string;
   };
+  publicContactConsent?: boolean;
   acceptCod: boolean;
   termsAccepted: boolean;
 }
 
 export type SellerVerificationStatus =
   | "unregistered"
+  | "not_verified"
+  | "under_review"
   | "pending_verification"
   | "verified"
   | "rejected";
@@ -65,19 +83,26 @@ export interface BuyLead {
   id: string;
   farmerName: string;
   farmerLocation: string;
+  village?: string;
+  mandal?: string;
   district: string;
   state: string;
   crop: string;
+  variety?: string;
   category: "Grains" | "Vegetables" | "Fruits" | "Organic";
   quantity: number;
   unit: string;
   expectedPricePerUnit: number;
   deliveryMode: "Farmer Pickup" | "Home Delivery" | "Flexible";
   deadline: string;
+  harvestDate?: string;
   postedTime: string;
   urgency: LeadUrgency;
   fieldImageUrl: string;
   farmerPhone: string;
+  whatsappPhone?: string;
+  availability?: "available" | "sold_out";
+  isSample?: boolean;
   description?: string;
 }
 
@@ -122,6 +147,9 @@ export interface Quotation {
 export type EquipmentCategory =
   | "Tractors"
   | "Harvesters"
+  | "Rotavators"
+  | "Cultivators"
+  | "Sprayers"
   | "Harvesters / Implements"
   | "Drone"
   | "Other";
@@ -136,17 +164,33 @@ export interface SellerEquipment {
   id: string;
   name: string;
   category: EquipmentCategory;
+  brand?: string;
+  model?: string;
+  condition?: string;
   ownerName: string;
   verified: boolean;
   location: string;
+  state?: string;
+  district?: string;
+  mandal?: string;
+  village?: string;
   pricePerHour: number;
+  dailyRate?: number;
   rateUnit?: string;
   securityDeposit: number;
+  operatorIncluded?: boolean;
+  fuelIncluded?: boolean;
+  transportIncluded?: boolean;
+  fuelAndTransportNote?: string;
+  contactPhone?: string;
+  whatsappPhone?: string;
   rating: number;
   reviewCount: number;
   imageUrl: string;
   description?: string;
   status?: "active" | "inactive";
+  ownerUserId?: string;
+  isSample?: boolean;
   specifications: {
     hp?: string;
     fuel?: string;
@@ -200,16 +244,27 @@ export interface SellerProduct {
   name: string;
   category: "Seeds" | "Fertilizers" | "Pesticides" | "Farm Tools" | "Other";
   subCategory: string;
+  brand?: string;
   price: number;
   unit: string;
   moq: number;
   stock: number;
   status: "active" | "inactive";
   isAvailableForDelivery: boolean;
+  sellerName?: string;
   location: string;
+  state?: string;
+  district?: string;
+  mandal?: string;
+  village?: string;
+  contactPhone?: string;
+  whatsappPhone?: string;
+  contactConsent?: boolean;
   description: string;
   tags: string[];
   imageUrl: string;
+  ownerUserId?: string;
+  isSample?: boolean;
   createdAt: string;
   updatedAt: string;
 }

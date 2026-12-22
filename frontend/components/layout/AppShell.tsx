@@ -1,15 +1,36 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Sprout } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
+import {
+  loadNavHistoryState,
+  recordRouteVisit,
+  saveNavHistoryState,
+} from "@/lib/navigation-history";
 import AppHeader from "./AppHeader";
 import AppSidebar from "./AppSidebar";
 import MobileBottomNav from "./MobileBottomNav";
+import VoiceAssistant from "@/components/voice/VoiceAssistant";
 
 interface AppShellProps {
   children: React.ReactNode;
+}
+
+function RouteHistoryTracker({ activeRole }: { activeRole: string }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const searchString = searchParams.toString();
+
+  useEffect(() => {
+    const fullUrl = searchString ? `${pathname}?${searchString}` : pathname;
+    const current = loadNavHistoryState(activeRole);
+    const updated = recordRouteVisit(current, fullUrl, activeRole);
+    saveNavHistoryState(updated);
+  }, [pathname, searchString, activeRole]);
+
+  return null;
 }
 
 export default function AppShell({ children }: AppShellProps) {
@@ -124,6 +145,12 @@ export default function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="min-h-screen bg-[#F4F8EE] flex flex-col text-slate-900 antialiased overflow-x-hidden">
+      <Suspense fallback={null}>
+        <RouteHistoryTracker
+          activeRole={(user?.role || selectedRole || "farmer").toLowerCase()}
+        />
+      </Suspense>
+
       {/* Top Application Header */}
       <AppHeader />
 
@@ -131,10 +158,13 @@ export default function AppShell({ children }: AppShellProps) {
       <div className="flex flex-1 w-full max-w-7xl mx-auto">
         <AppSidebar />
 
-        <main className="flex-1 w-full max-w-full px-3 py-4 sm:px-6 sm:py-6 lg:px-8 pb-28 md:pb-12 min-w-0">
+        <main className="flex-1 w-full max-w-full px-3 py-4 sm:px-6 sm:py-6 lg:px-8 pb-36 md:pb-24 min-w-0">
           {children}
         </main>
       </div>
+
+      {/* Floating AI Voice Assistant (Farmer & Seller Only) */}
+      <VoiceAssistant />
 
       {/* Mobile Fixed Bottom Navigation (Role-Specific) */}
       <MobileBottomNav />

@@ -31,11 +31,11 @@ export default function PrimaryButton({
         type={type}
         disabled={isButtonDisabled}
         className={`
-          flex h-11 w-full items-center justify-center
-          rounded-xl border border-[#24833A] bg-transparent
-          px-4 text-sm font-semibold text-[#24833A]
+          flex h-12 w-full items-center justify-center
+          rounded-xl border-2 border-[#14532D] bg-transparent
+          px-4 text-sm font-bold text-[#14532D]
           transition duration-150
-          hover:bg-[#EAF4E5] active:scale-[0.99]
+          hover:bg-[#ECFDF3] active:scale-[0.99]
           disabled:cursor-not-allowed disabled:opacity-50
           ${className}
         `}
@@ -43,7 +43,7 @@ export default function PrimaryButton({
       >
         {isLoading ? (
           <span className="flex items-center gap-2">
-            <Loader2 className="h-4 w-4 animate-spin text-[#24833A]" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#14532D]" />
             <span>{effectiveLoadingText}</span>
           </span>
         ) : (
@@ -59,9 +59,9 @@ export default function PrimaryButton({
       disabled={isButtonDisabled}
       className={`
         flex h-12 w-full items-center justify-center
-        rounded-xl bg-[#24833A] px-4 text-sm font-semibold
+        rounded-xl bg-[#14532D] px-4 text-[15px] font-bold
         text-white shadow-sm transition duration-150
-        hover:bg-[#1D7031] active:scale-[0.99]
+        hover:bg-[#0F3F22] active:scale-[0.99]
         disabled:cursor-not-allowed disabled:opacity-50
         ${className}
       `}

@@ -12,7 +12,6 @@ import {
   ArrowLeftRight,
   Globe,
   Bell,
-  Settings,
   LogOut,
   CheckCircle2,
   Lock,
@@ -30,7 +29,6 @@ import {
   Users,
   GraduationCap,
   Sprout,
-  Bot,
   TestTube,
   FileSpreadsheet,
   Landmark,
@@ -46,8 +44,9 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { UserRole } from "@/types";
 import authService from "@/services/auth";
 import RoleSwitchModal from "@/components/layout/RoleSwitchModal";
+import FarmerProfileView from "@/components/profile/FarmerProfileView";
+import SellerProfileView from "@/components/profile/SellerProfileView";
 import { Button } from "@/components/ui/Button";
-import BackButton from "@/components/ui/BackButton";
 
 const LANGUAGES = [
   { code: "en", label: "English" },
@@ -63,9 +62,6 @@ export default function ProfilePage() {
   const logout = useAuthStore((state) => state.logout);
 
   const orders = useCartStore((state) => state.orders);
-  const bookings = useCartStore((state) => state.bookings);
-  const labourBookings = useCartStore((state) => state.labourBookings || []);
-  const landRequests = useCartStore((state) => state.landRequests || []);
   const myWorkerProfile = useCartStore((state) => state.myWorkerProfile);
   const myLandListings = useCartStore((state) => state.myLandListings || []);
 
@@ -120,6 +116,36 @@ export default function ProfilePage() {
     logout();
     router.replace("/login");
   };
+
+  if (activeRole === "farmer") {
+    return (
+      <>
+        <FarmerProfileView
+          onOpenSwitchModal={() => setIsSwitchModalOpen(true)}
+          onLogout={handleLogout}
+        />
+        <RoleSwitchModal
+          isOpen={isSwitchModalOpen}
+          onClose={() => setIsSwitchModalOpen(false)}
+        />
+      </>
+    );
+  }
+
+  if (activeRole === "seller") {
+    return (
+      <>
+        <SellerProfileView
+          onOpenSwitchModal={() => setIsSwitchModalOpen(true)}
+          onLogout={handleLogout}
+        />
+        <RoleSwitchModal
+          isOpen={isSwitchModalOpen}
+          onClose={() => setIsSwitchModalOpen(false)}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
@@ -460,189 +486,7 @@ export default function ProfilePage() {
       </div>
 
       {/* Role-Specific Activity Cards */}
-      {activeRole === "seller" ? (
-        <div className="rounded-3xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-2">
-          <div className="flex items-center justify-between px-3 pt-1">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400">
-              Seller Store & Business Activity
-            </h2>
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-[#24833A]">
-              {sellerVerification === "verified" ? "Verified Store" : "KYC Active"}
-            </span>
-          </div>
-
-          {/* Customer Orders */}
-          <Link
-            id="profile-link-seller-orders"
-            href="/dashboard/orders"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#24833A]">
-                <Package size={20} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                    Customer Orders
-                  </h3>
-                  {orders.length > 0 && (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.2 text-[10px] font-bold text-[#174D25]">
-                      {orders.length} Active
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-gray-500">
-                  Manage incoming customer orders and dispatches
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">Manage →</span>
-          </Link>
-
-          {/* My Products */}
-          <Link
-            id="profile-link-seller-products"
-            href="/dashboard/seller/products"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                <Store size={20} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                    My Products
-                  </h3>
-                  <span className="rounded-full bg-blue-100 px-2 py-0.2 text-[10px] font-bold text-blue-800">
-                    {sellerProducts.length} Listed
-                  </span>
-                </div>
-                <p className="text-[11px] text-gray-500">
-                  Manage pricing, inventory and active product catalog
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">Manage →</span>
-          </Link>
-
-          {/* Buy Leads */}
-          <Link
-            id="profile-link-seller-leads"
-            href="/dashboard/seller/leads"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                <TrendingUp size={20} />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                    Buy Leads & Inquiries
-                  </h3>
-                  <span className="rounded-full bg-amber-100 px-2 py-0.2 text-[10px] font-bold text-amber-800">
-                    {sellerLeads.length} Available
-                  </span>
-                </div>
-                <p className="text-[11px] text-gray-500">
-                  Direct farm crop harvest leads & buyer quotations
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">View →</span>
-          </Link>
-
-          {/* Equipment Rental */}
-          <Link
-            id="profile-link-seller-equipment"
-            href="/dashboard/seller/equipment"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                <Tractor size={20} />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                  Equipment Rental
-                </h3>
-                <p className="text-[11px] text-gray-500">
-                  Tractors, harvesters & drone sprayers rental listings
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">Manage →</span>
-          </Link>
-
-          {/* Payments & Revenue */}
-          <Link
-            id="profile-link-seller-payments"
-            href="/dashboard/seller/payments"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#174D25]">
-                <CreditCard size={20} />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                  Payments & Revenue
-                </h3>
-                <p className="text-[11px] text-gray-500">
-                  Daily settlement history, bank transfers and earnings
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">View →</span>
-          </Link>
-
-          {/* Customer Management */}
-          <Link
-            id="profile-link-seller-customers"
-            href="/dashboard/seller/customers"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                <Users size={20} />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                  {t("seller.customers") || "Customer Profiles"}
-                </h3>
-                <p className="text-[11px] text-gray-500">
-                  {t("seller.customersDesc") || "Farmer buyer directory & order history"}
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">View →</span>
-          </Link>
-
-          {/* Store Profile & Verification */}
-          <Link
-            id="profile-link-seller-kyc"
-            href="/dashboard/seller/onboarding"
-            className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gray-100 text-gray-700">
-                <ShieldCheck size={20} />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                  Store Profile & KYC
-                </h3>
-                <p className="text-[11px] text-gray-500">
-                  {sellerOnboardingData.businessName || "Business verification documents & GST"}
-                </p>
-              </div>
-            </div>
-            <span className="text-xs font-bold text-[#24833A]">Manage →</span>
-          </Link>
-        </div>
-      ) : activeRole === "expert" ? (
+      {activeRole === "expert" ? (
         <div className="flex flex-col gap-4">
           {/* Consultation Stats Card */}
           <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-2xs">
@@ -795,28 +639,6 @@ export default function ProfilePage() {
                   </h3>
                   <p className="text-[11px] text-gray-500">
                     Laboratory NPK indices, organic carbon and pH analysis
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-bold text-[#24833A]">Open →</span>
-            </Link>
-
-            {/* AI Agronomy Advisor */}
-            <Link
-              id="profile-link-expert-ai"
-              href="/dashboard/ai-advisor"
-              className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-                  <Bot size={20} />
-                </div>
-                <div>
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                    AI Agronomy Advisor
-                  </h3>
-                  <p className="text-[11px] text-gray-500">
-                    24/7 agricultural intelligence and diagnostic queries
                   </p>
                 </div>
               </div>
@@ -1050,40 +872,11 @@ export default function ProfilePage() {
         </div>
       ) : (
         <>
-          {/* Farm Services & Activity: Orders & Equipment Bookings */}
+          {/* Farm Services & Activity */}
           <div className="rounded-3xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-2">
             <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 px-3 pt-1">
               Farm Services & Activity
             </h2>
-
-            {/* My Orders Link */}
-            <Link
-              id="profile-link-my-orders"
-              href="/dashboard/orders"
-              className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#24833A]">
-                  <ShoppingBag size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                      My Orders
-                    </h3>
-                    {orders.length > 0 && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.2 text-[10px] font-bold text-[#174D25]">
-                        {orders.length} Active
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-gray-500">
-                    Purchased seeds, fertilizers & farm inputs
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-bold text-[#24833A]">View →</span>
-            </Link>
 
             {/* Received Quotations Link */}
             <Link
@@ -1113,93 +906,6 @@ export default function ProfilePage() {
                   <p className="text-[11px] text-gray-500">
                     {t("seller.quotations.subtitle") ||
                       "Review and accept competitive bids from verified agricultural buyers"}
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-bold text-[#24833A]">View →</span>
-            </Link>
-
-            {/* My Equipment Bookings Link */}
-            <Link
-              id="profile-link-my-bookings"
-              href="/dashboard/bookings"
-              className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-                  <Tractor size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                      My Equipment Bookings
-                    </h3>
-                    {bookings.length > 0 && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.2 text-[10px] font-bold text-amber-800">
-                        {bookings.length} Booked
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-gray-500">
-                    Tractor rentals, harvesters & drone sprayers
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-bold text-[#24833A]">View →</span>
-            </Link>
-
-            {/* My Labour Bookings Link */}
-            <Link
-              id="profile-link-my-labour"
-              href="/dashboard/labour?tab=bookings"
-              className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                  <UsersRound size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                      My Labour Bookings
-                    </h3>
-                    {labourBookings.length > 0 && (
-                      <span className="rounded-full bg-blue-100 px-2 py-0.2 text-[10px] font-bold text-blue-800">
-                        {labourBookings.length} Scheduled
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-gray-500">
-                    Harvest crews, sowing teams & sprayers
-                  </p>
-                </div>
-              </div>
-              <span className="text-xs font-bold text-[#24833A]">View →</span>
-            </Link>
-
-            {/* My Land Rental Requests Link */}
-            <Link
-              id="profile-link-my-land"
-              href="/dashboard/farm?tab=requests"
-              className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition active:scale-98 cursor-pointer"
-            >
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-[#174D25]">
-                  <Trees size={20} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-gray-900">
-                      My Land Rental Requests
-                    </h3>
-                    {landRequests.length > 0 && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.2 text-[10px] font-bold text-[#174D25]">
-                        {landRequests.length} Proposals
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-gray-500">
-                    Rental proposals & agricultural lease records
                   </p>
                 </div>
               </div>
@@ -1246,7 +952,7 @@ export default function ProfilePage() {
                   <p className="text-[11px] text-gray-500">
                     {myWorkerProfile
                       ? `My profile as agricultural worker • ₹${myWorkerProfile.dailyRate}/day`
-                      : "Register as agricultural worker to receive field bookings"}
+                      : "Register as agricultural worker so local farmers can contact you directly"}
                   </p>
                 </div>
               </div>
@@ -1291,7 +997,7 @@ export default function ProfilePage() {
         </>
       )}
 
-      {/* Quick Shortcuts */}
+      {/* Quick Shortcuts (Non-Farmer roles) */}
       <div className="rounded-3xl border border-gray-200 bg-white p-4 shadow-2xs flex flex-col gap-2">
         <Link
           href="/dashboard/notifications"
@@ -1311,26 +1017,6 @@ export default function ProfilePage() {
             </div>
           </div>
           <span className="text-xs font-semibold text-[#24833A]">Open</span>
-        </Link>
-
-        <Link
-          href="/dashboard/settings"
-          className="flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition"
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gray-100 text-gray-600">
-              <Settings size={18} />
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-gray-900">
-                {t("nav.settings") || "Settings"}
-              </h3>
-              <p className="text-[11px] text-gray-500">
-                Manage preferences & privacy
-              </p>
-            </div>
-          </div>
-          <span className="text-xs font-semibold text-gray-500">Configure</span>
         </Link>
       </div>
 

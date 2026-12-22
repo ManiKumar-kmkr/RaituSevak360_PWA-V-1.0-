@@ -9,7 +9,6 @@ import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
 import authService from "@/services/auth";
 import AuthPageLayout from "@/components/auth/AuthPageLayout";
-import AuthHeader from "@/components/auth/AuthHeader";
 import MobileNumberInput from "@/components/auth/MobileNumberInput";
 import PrimaryButton from "@/components/auth/PrimaryButton";
 import ErrorMessage from "@/components/auth/ErrorMessage";
@@ -74,62 +73,54 @@ export default function CompleteProfilePage() {
 
   return (
     <AuthPageLayout>
-      <div className="flex flex-1 flex-col justify-between">
-        <div>
-          <AuthHeader
-            title={t("completeProfile.title")}
-            subtitle={t("completeProfile.subtitle")}
-            showBack={false}
-            showBrand={true}
-            brandText={t("common.appName")}
-          />
-
-          <div className="rounded-3xl border border-[#DCE7D6] bg-white p-6 shadow-sm">
-            {user && (
-              <div className="mb-4 rounded-xl border border-[#DCE7D6] bg-[#F4FBF5] px-3.5 py-2.5">
-                <p className="text-xs font-bold text-[#174D25]">{user.name}</p>
-                <p className="text-xs text-gray-500">{user.email}</p>
-              </div>
-            )}
-
-            <ErrorMessage
-              message={apiError}
-              onDismiss={() => setApiError(null)}
-            />
-
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              className="flex flex-col gap-4"
-              noValidate
-            >
-              <MobileNumberInput
-                id="mobile"
-                label={t("register.mobileLabel")}
-                placeholder={t("register.mobilePlaceholder")}
-                value={mobileValue}
-                onChange={(val) => {
-                  setValue("mobile", val, { shouldValidate: true });
-                }}
-                error={
-                  errors.mobile ? t("register.errors.mobileInvalid") : undefined
-                }
-              />
-
-              <p className="text-[11px] font-medium text-gray-500">
-                {t("completeProfile.mobileNote")}
-              </p>
-
-              <PrimaryButton
-                type="submit"
-                isLoading={isLoading}
-                loadingText={t("common.loading")}
-              >
-                {t("completeProfile.continueButton")}
-              </PrimaryButton>
-            </form>
-          </div>
-        </div>
+      <div className="mb-5 text-center">
+        <h1 className="text-[1.45rem] font-extrabold tracking-[-0.02em] text-[#14532D]">
+          {t("completeProfile.title")}
+        </h1>
+        <p className="mt-1.5 text-sm font-medium text-[#3E5647]">
+          {t("completeProfile.subtitle")}
+        </p>
       </div>
+
+      {user && (
+        <div className="mb-4 rounded-xl border border-[#DCE8DA] bg-[#ECFDF3] px-3.5 py-2.5">
+          <p className="text-xs font-bold text-[#14532D]">{user.name}</p>
+          <p className="text-xs text-[#3E5647]">{user.email}</p>
+        </div>
+      )}
+
+      <ErrorMessage message={apiError} onDismiss={() => setApiError(null)} />
+
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="flex flex-col gap-4"
+        noValidate
+      >
+        <MobileNumberInput
+          id="mobile"
+          label={t("register.mobileLabel")}
+          placeholder={t("register.mobilePlaceholder")}
+          value={mobileValue}
+          onChange={(val) => {
+            setValue("mobile", val, { shouldValidate: true });
+          }}
+          error={
+            errors.mobile ? t("register.errors.mobileInvalid") : undefined
+          }
+        />
+
+        <p className="text-[11px] font-medium text-[#5C7365]">
+          {t("completeProfile.mobileNote")}
+        </p>
+
+        <PrimaryButton
+          type="submit"
+          isLoading={isLoading}
+          loadingText={t("common.loading")}
+        >
+          {t("completeProfile.continueButton")}
+        </PrimaryButton>
+      </form>
     </AuthPageLayout>
   );
 }

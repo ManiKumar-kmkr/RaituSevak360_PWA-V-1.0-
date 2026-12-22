@@ -2,8 +2,9 @@
 
 import React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Sprout } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import BrandLogo from "./BrandLogo";
 
 interface AuthHeaderProps {
   title: string;
@@ -65,10 +66,10 @@ export default function AuthHeader({
 
         {showBrand && (
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E4F0DD]">
-              <Sprout size={18} strokeWidth={2.2} className="text-[#24833A]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white p-0.5 ring-1 ring-[#DCE8DA]">
+              <BrandLogo size={26} />
             </div>
-            <span className="text-sm font-bold tracking-tight text-[#24833A]">
+            <span className="text-sm font-bold tracking-tight text-[#14532D]">
               {brandText}
             </span>
           </div>
@@ -76,16 +77,18 @@ export default function AuthHeader({
       </div>
 
       {/* Main Title and Regional Subtitle */}
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-[#174D25] sm:text-2xl">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="mt-1 text-xs text-gray-500 font-medium sm:text-sm">
-            {subtitle}
-          </p>
-        )}
-      </div>
+      {title && (
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-[#14532D] sm:text-2xl">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="mt-1 text-xs font-medium text-[#3E5647] sm:text-sm">
+              {subtitle}
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

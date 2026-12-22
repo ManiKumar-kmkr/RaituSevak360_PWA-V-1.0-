@@ -4,7 +4,6 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   Search,
   MapPin,
   TrendingUp,
@@ -19,7 +18,6 @@ import marketPriceService, { AVAILABLE_MANDIS } from "@/services/market";
 import CropPriceCard from "@/components/market/CropPriceCard";
 import MandiSelectorModal from "@/components/market/MandiSelectorModal";
 import MarketPriceDetail from "@/components/market/MarketPriceDetail";
-import { BackButton } from "@/components/ui/BackButton";
 
 const CATEGORIES: CropCategory[] = ["all", "grains", "vegetables", "fruits", "spices"];
 

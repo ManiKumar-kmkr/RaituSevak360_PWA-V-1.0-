@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, forwardRef } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 
 export interface PasswordInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   label?: string;
+  labelRight?: React.ReactNode;
   error?: string;
 }
 
@@ -18,6 +19,7 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       value,
       onChange,
       label,
+      labelRight,
       error,
       placeholder,
       autoComplete = "current-password",
@@ -33,27 +35,35 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
 
     return (
       <div className="w-full">
-        {effectiveLabel && (
-          <label
-            htmlFor={id}
-            className="mb-1.5 block text-xs font-semibold text-[#174D25] sm:text-sm"
-          >
-            {effectiveLabel}
-          </label>
+        {(effectiveLabel || labelRight) && (
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            {effectiveLabel ? (
+              <label
+                htmlFor={id}
+                className="block text-[14px] font-bold text-[#0F291A]"
+              >
+                {effectiveLabel}
+              </label>
+            ) : (
+              <span />
+            )}
+            {labelRight}
+          </div>
         )}
 
         <div
           className={`
-            flex h-12 w-full items-center rounded-xl border bg-white px-3.5
-            shadow-sm transition
+            flex min-h-[48px] w-full items-center rounded-xl border-[1.5px] bg-[#F8FAF5] px-3
+            transition
             ${
               error
-                ? "border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-200"
-                : "border-gray-300 focus-within:border-[#24833A] focus-within:ring-2 focus-within:ring-[#24833A]/20"
+                ? "border-[#B91C1C] focus-within:border-[#B91C1C] focus-within:bg-white focus-within:ring-2 focus-within:ring-red-200"
+                : "border-[#BDD3BE] focus-within:border-[#16A34A] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#16A34A]/15"
             }
             ${disabled ? "bg-gray-100 opacity-70" : ""}
           `}
         >
+          <Lock size={17} className="mr-2.5 shrink-0 text-[#5C7365]" aria-hidden="true" />
           <input
             id={id}
             name={name}
@@ -66,8 +76,8 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             placeholder={effectivePlaceholder}
             {...rest}
             className="
-              min-w-0 flex-1 bg-white text-sm text-gray-900 outline-none
-              caret-[#24833A] placeholder:text-gray-400
+              min-w-0 flex-1 bg-transparent text-[15px] text-[#0F291A] outline-none
+              caret-[#16A34A] placeholder:text-[#5C7365]/70
             "
           />
 
@@ -75,13 +85,14 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             className="
-              ml-2 flex h-8 w-8 shrink-0 items-center justify-center
-              rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-[#24833A]
+              ml-1.5 flex h-9 w-9 shrink-0 items-center justify-center
+              rounded-lg text-[#5C7365] transition hover:bg-[#ECFDF3] hover:text-[#14532D]
             "
             aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-pressed={showPassword}
             tabIndex={-1}
           >
-            {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
 

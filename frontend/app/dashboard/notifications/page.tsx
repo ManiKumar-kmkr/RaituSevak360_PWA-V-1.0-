@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -55,6 +55,12 @@ export default function NotificationsPage() {
   const selectedRole = useAuthStore((state) => state.selectedRole);
 
   const activeRole = ((user?.role || selectedRole || "farmer").toLowerCase() as UserRole);
+
+  useEffect(() => {
+    if (activeRole === "farmer" || activeRole === "seller") {
+      router.replace("/dashboard");
+    }
+  }, [activeRole, router]);
 
   // ==========================================
   // SELLER NOTIFICATIONS STATE (Role Isolated)
@@ -345,10 +351,15 @@ export default function NotificationsPage() {
   );
   const farmerUnreadCount = relevantFarmerList.filter((n) => !n.isRead).length;
 
+  // Farmer and Seller notifications are removed from active navigation
+  if (activeRole === "farmer" || activeRole === "seller") {
+    return null;
+  }
+
   // ==========================================
   // RENDER: SELLER VIEW (Role-Isolated)
   // ==========================================
-  if (activeRole === "seller") {
+  if (false) {
     const getSellerCategoryIcon = (category: SellerNotificationCategory) => {
       switch (category) {
         case "order":
@@ -757,7 +768,7 @@ export default function NotificationsPage() {
   }
 
   // ==========================================
-  // RENDER: FARMER / DEFAULT ROLE VIEW (Preserved)
+  // RENDER: DEFAULT NON-FARMER ROLE VIEW
   // ==========================================
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-16">

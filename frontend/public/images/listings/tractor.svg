@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" role="img" aria-label="Agricultural Tractor Illustration">
+  <defs>
+    <linearGradient id="bgT" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#EDF7EF"/>
+      <stop offset="100%" stop-color="#D7EEDC"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#bgT)"/>
+  <ellipse cx="240" cy="236" rx="170" ry="14" fill="#B5D8BD"/>
+  <!-- Tractor Hood & Body -->
+  <rect x="195" y="128" width="122" height="48" rx="10" fill="#24833A"/>
+  <rect x="305" y="136" width="16" height="32" rx="4" fill="#174D25"/>
+  <rect x="210" y="140" width="84" height="10" rx="4" fill="#FACC15"/>
+  <!-- Exhaust Stack -->
+  <rect x="278" y="96" width="10" height="34" rx="4" fill="#374151"/>
+  <path d="M278 96 Q284 86 294 88" stroke="#374151" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <!-- ROPS Cabin Frame & Seat -->
+  <path d="M132 140 L132 82 L198 82 L205 130" stroke="#174D25" stroke-width="8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="148" y="120" width="38" height="18" rx="6" fill="#1F2937"/>
+  <rect x="142" y="138" width="60" height="28" rx="8" fill="#1B662D"/>
+  <!-- Steering Wheel -->
+  <line x1="205" y1="128" x2="190" y2="112" stroke="#1F2937" stroke-width="5" stroke-linecap="round"/>
+  <line x1="180" y1="112" x2="200" y2="112" stroke="#1F2937" stroke-width="5" stroke-linecap="round"/>
+  <!-- Rear Wheel -->
+  <circle cx="158" cy="184" r="52" fill="#1F2937"/>
+  <circle cx="158" cy="184" r="30" fill="#E5E7EB"/>
+  <circle cx="158" cy="184" r="14" fill="#24833A"/>
+  <circle cx="158" cy="184" r="5" fill="#FACC15"/>
+  <!-- Front Wheel -->
+  <circle cx="308" cy="204" r="32" fill="#1F2937"/>
+  <circle cx="308" cy="204" r="17" fill="#E5E7EB"/>
+  <circle cx="308" cy="204" r="8" fill="#24833A"/>
+  <circle cx="308" cy="204" r="3" fill="#FACC15"/>
+  <!-- Headlight -->
+  <circle cx="321" cy="144" r="5" fill="#FEF08A"/>
+</svg>

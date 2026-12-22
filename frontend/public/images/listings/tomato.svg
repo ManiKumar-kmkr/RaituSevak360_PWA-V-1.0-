@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" role="img" aria-label="Fresh Tomatoes Harvest Illustration">
+  <defs>
+    <linearGradient id="bgTomato" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FEF2F2"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#bgTomato)"/>
+  <ellipse cx="240" cy="224" rx="155" ry="22" fill="#D1FAE5"/>
+  <g>
+    <circle cx="195" cy="170" r="38" fill="#EF4444" stroke="#B91C1C" stroke-width="2.5"/>
+    <circle cx="285" cy="172" r="36" fill="#DC2626" stroke="#991B1B" stroke-width="2.5"/>
+    <circle cx="240" cy="134" r="40" fill="#F87171" stroke="#B91C1C" stroke-width="2.5"/>
+    <path d="M240 94 L232 82 M240 94 L248 80 M240 94 L224 94 M240 94 L256 94" stroke="#15803D" stroke-width="4" stroke-linecap="round"/>
+    <path d="M195 132 L188 122 M195 132 L203 122" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M285 136 L278 126 M285 136 L293 126" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+  </g>
+</svg>

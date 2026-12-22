@@ -1,21 +1,23 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 interface WorkerAvatarProps {
   name: string;
   avatarText?: string;
+  photoUrl?: string;
+  photoConsent?: boolean;
   crewSize?: number;
-  verified?: boolean;
   size?: "sm" | "md" | "lg";
 }
 
 export default function WorkerAvatar({
   name,
   avatarText,
+  photoUrl,
+  photoConsent = false,
   crewSize,
-  verified = true,
   size = "md",
 }: WorkerAvatarProps) {
   const initials =
@@ -33,27 +35,25 @@ export default function WorkerAvatar({
     lg: "h-16 w-16 text-base",
   };
 
+  const showPhoto = Boolean(photoConsent && photoUrl && photoUrl.startsWith("https://"));
+
   return (
     <div className="relative inline-flex flex-shrink-0">
       <div
-        className={`flex items-center justify-center rounded-2xl bg-gradient-to-br from-[#E4F0DD] to-[#cbe4bf] font-extrabold text-[#174D25] shadow-xs ${sizeClasses[size]}`}
+        className={`flex items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-[#E4F0DD] to-[#cbe4bf] font-extrabold text-[#174D25] shadow-xs ${sizeClasses[size]}`}
       >
-        <span>{initials}</span>
+        {showPhoto ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photoUrl} alt={name} className="h-full w-full object-cover" />
+        ) : (
+          <span>{initials}</span>
+        )}
       </div>
-
-      {verified && (
-        <span
-          className="absolute -bottom-1 -right-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#24833A] text-white shadow-xs ring-2 ring-white"
-          title="Verified Agricultural Worker"
-        >
-          <CheckCircle2 size={11} strokeWidth={3} />
-        </span>
-      )}
 
       {crewSize && crewSize > 1 && (
         <span
           className="absolute -top-1 -right-1 flex items-center gap-0.5 rounded-full bg-[#174D25] px-1.5 py-0.2 text-[9px] font-bold text-white shadow-xs ring-1 ring-white"
-          title={`Crew of ${crewSize} workers`}
+          title={`Group of ${crewSize} workers`}
         >
           <Users size={9} />
           <span>{crewSize}</span>

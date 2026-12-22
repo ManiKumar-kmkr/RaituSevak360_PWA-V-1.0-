@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   CloudSun,
   Calendar,
   AlertTriangle,
@@ -15,7 +14,6 @@ import weatherService from "@/services/weather";
 import WeatherOverview from "@/components/weather/WeatherOverview";
 import WeatherForecastDetail from "@/components/weather/WeatherForecastDetail";
 import SevereWeatherAlert from "@/components/weather/SevereWeatherAlert";
-import BackButton from "@/components/ui/BackButton";
 
 type WeatherView = "overview" | "forecast" | "alerts";
 

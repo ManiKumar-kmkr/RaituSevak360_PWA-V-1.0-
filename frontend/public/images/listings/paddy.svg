@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" role="img" aria-label="Paddy Crop Illustration">
+  <defs>
+    <linearGradient id="bgPaddy" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ECFDF5"/>
+      <stop offset="100%" stop-color="#D1FAE5"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#bgPaddy)"/>
+  <rect y="205" width="480" height="75" fill="#15803D" opacity="0.22"/>
+  <path d="M0 218 Q120 202 240 218 T480 214 L480 280 L0 280 Z" fill="#166534" opacity="0.35"/>
+  <!-- Green & golden drooping paddy panicles (not erect wheat) -->
+  <g stroke="#15803D" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M130 245 Q128 165 162 110"/>
+    <path d="M190 250 Q188 155 224 96"/>
+    <path d="M245 250 Q242 150 282 92"/>
+    <path d="M305 248 Q304 162 342 108"/>
+    <path d="M165 245 Q150 185 112 162" stroke="#22C55E"/>
+    <path d="M265 245 Q285 182 325 160" stroke="#22C55E"/>
+  </g>
+  <g fill="#EAB308" stroke="#A16207" stroke-width="1.2">
+    <ellipse cx="164" cy="112" rx="6" ry="3.5" transform="rotate(28 164 112)"/>
+    <ellipse cx="176" cy="122" rx="6" ry="3.5" transform="rotate(35 176 122)"/>
+    <ellipse cx="186" cy="136" rx="6" ry="3.5" transform="rotate(42 186 136)"/>
+    <ellipse cx="226" cy="98" rx="6.5" ry="3.8" transform="rotate(28 226 98)"/>
+    <ellipse cx="240" cy="110" rx="6.5" ry="3.8" transform="rotate(35 240 110)"/>
+    <ellipse cx="252" cy="126" rx="6.5" ry="3.8" transform="rotate(42 252 126)"/>
+    <ellipse cx="284" cy="94" rx="6.5" ry="3.8" transform="rotate(28 284 94)"/>
+    <ellipse cx="298" cy="108" rx="6.5" ry="3.8" transform="rotate(35 298 108)"/>
+    <ellipse cx="310" cy="124" rx="6.5" ry="3.8" transform="rotate(42 310 124)"/>
+    <ellipse cx="344" cy="110" rx="6" ry="3.5" transform="rotate(30 344 110)"/>
+    <ellipse cx="356" cy="124" rx="6" ry="3.5" transform="rotate(40 356 124)"/>
+  </g>
+</svg>

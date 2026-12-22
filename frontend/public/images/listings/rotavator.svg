@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" role="img" aria-label="Rotary Tiller / Rotavator Implement Illustration">
+  <defs>
+    <linearGradient id="bgR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F1F8EC"/>
+      <stop offset="100%" stop-color="#DAEBD3"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#bgR)"/>
+  <ellipse cx="240" cy="232" rx="165" ry="12" fill="#BBD4B1"/>
+  <!-- Three-point Hitch A-Frame -->
+  <path d="M180 120 L240 62 L300 120" stroke="#1F2937" stroke-width="10" fill="none" stroke-linejoin="round"/>
+  <circle cx="240" cy="64" r="8" fill="#FACC15" stroke="#1F2937" stroke-width="3"/>
+  <!-- Heavy Shield Hood -->
+  <rect x="116" y="118" width="248" height="46" rx="12" fill="#DC2626"/>
+  <rect x="116" y="118" width="248" height="16" rx="8" fill="#B91C1C"/>
+  <!-- Gearbox Center -->
+  <rect x="216" y="96" width="48" height="32" rx="6" fill="#374151"/>
+  <!-- Rotor Shaft & Tiller Blades -->
+  <rect x="128" y="176" width="224" height="14" rx="7" fill="#374151"/>
+  <g fill="#1F2937">
+    <path d="M144 162 L156 162 L150 218 L138 210 Z"/>
+    <path d="M180 162 L192 162 L186 218 L174 210 Z"/>
+    <path d="M216 162 L228 162 L222 218 L210 210 Z"/>
+    <path d="M252 162 L264 162 L258 218 L246 210 Z"/>
+    <path d="M288 162 L300 162 L294 218 L282 210 Z"/>
+    <path d="M324 162 L336 162 L330 218 L318 210 Z"/>
+  </g>
+</svg>

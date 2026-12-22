@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { Sprout, CheckCircle2, AlertTriangle, Calendar, Plus, X } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 import { useAuthStore } from "@/store/auth-store";
-import BackButton from "@/components/ui/BackButton";
 import GovtCropMonitoringView from "@/components/government/GovtCropMonitoringView";
 
 export default function CropsPage() {

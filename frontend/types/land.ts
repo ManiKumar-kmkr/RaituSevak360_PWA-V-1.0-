@@ -1,3 +1,5 @@
+import { GeoCoordinates } from "@/lib/locations";
+
 export type SoilType =
   | "all"
   | "black_cotton"
@@ -13,18 +15,15 @@ export type IrrigationType =
   | "open_well"
   | "rainfed";
 
-export type LandVerificationStatus =
-  | "pending_verification"
-  | "verified"
-  | "rejected";
-
 export interface LandPlot {
   id: string;
   title: string;
   location: string;
+  village?: string;
   mandal: string;
   district: string;
   state: string;
+  coordinates?: GeoCoordinates;
   acreage: number;
   soilType: SoilType;
   soilTypeName: string;
@@ -36,15 +35,19 @@ export interface LandPlot {
   leaseTerms: string;
   waterSource: string;
   fenced: boolean;
-  verifiedOwner: boolean;
-  verificationStatus?: LandVerificationStatus;
+  description?: string;
   isActive?: boolean;
   ownerName: string;
   ownerPhone?: string;
+  whatsappPhone?: string;
+  contactConsent?: boolean;
   availability: "available" | "reserved" | "leased";
   image?: string;
-  featured?: boolean;
+  images?: string[];
+  lastUpdated?: string;
+  ownerUserId?: string;
   isMyListing?: boolean;
+  isSample?: boolean;
 }
 
 export interface LandRentalRequest {

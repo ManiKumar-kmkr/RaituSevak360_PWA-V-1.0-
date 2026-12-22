@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslation } from "@/hooks/useTranslation";
 import { LanguageOption } from "@/types";
 import AuthPageLayout from "@/components/auth/AuthPageLayout";
-import AuthHeader from "@/components/auth/AuthHeader";
 import LanguageCard from "@/components/auth/LanguageCard";
 import PrimaryButton from "@/components/auth/PrimaryButton";
 
@@ -25,7 +24,7 @@ export default function LanguageSelectionPage() {
 
   const handleSelectLanguage = (code: string) => {
     setSelected(code);
-    setLanguage(code); // Update global store immediately
+    setLanguage(code);
   };
 
   const handleContinue = () => {
@@ -36,45 +35,43 @@ export default function LanguageSelectionPage() {
   };
 
   return (
-    <AuthPageLayout>
-      <div className="flex flex-1 flex-col justify-between">
-        {/* Header Section */}
-        <div className="pt-1">
-          <AuthHeader
-            title={t("language.chooseTitle")}
-            subtitle={t("language.chooseSubtitle")}
-            showBack={true}
-            backHref="/splash"
-            showBrand={true}
-            brandText={t("common.appName")}
+    <AuthPageLayout
+      topBackHref="/splash"
+      topBackLabel={t("common.back")}
+      showLanguageSelector={false}
+    >
+      <div className="text-center">
+        <h1 className="text-[1.45rem] font-extrabold tracking-[-0.02em] text-[#14532D]">
+          {t("language.chooseTitle")}
+        </h1>
+        <p className="mt-1.5 text-sm font-medium text-[#3E5647]">
+          {t("language.chooseSubtitle")}
+        </p>
+      </div>
+
+      {/* 3 Supported Languages Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {LANGUAGES.map((lang) => (
+          <LanguageCard
+            key={lang.code}
+            code={lang.code}
+            nativeName={lang.nativeName}
+            englishLabel={lang.englishLabel}
+            isSelected={selected === lang.code}
+            onSelect={handleSelectLanguage}
           />
+        ))}
+      </div>
 
-          {/* 3 Supported Languages Cards */}
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {LANGUAGES.map((lang) => (
-              <LanguageCard
-                key={lang.code}
-                code={lang.code}
-                nativeName={lang.nativeName}
-                englishLabel={lang.englishLabel}
-                isSelected={selected === lang.code}
-                onSelect={handleSelectLanguage}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom Action Section */}
-        <div className="mt-8 pb-2">
-          <PrimaryButton
-            type="button"
-            onClick={handleContinue}
-            isLoading={isSubmitting}
-            disabled={!selected}
-          >
-            {t("language.continueButton")}
-          </PrimaryButton>
-        </div>
+      <div className="mt-6">
+        <PrimaryButton
+          type="button"
+          onClick={handleContinue}
+          isLoading={isSubmitting}
+          disabled={!selected}
+        >
+          {t("language.continueButton")}
+        </PrimaryButton>
       </div>
     </AuthPageLayout>
   );

@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
-  Sprout,
   ShieldCheck,
   Bell,
   User,
@@ -13,12 +12,18 @@ import {
   ChevronDown,
   ArrowLeft,
 } from "lucide-react";
+import BrandLogo from "@/components/auth/BrandLogo";
 import { useAuthStore } from "@/store/auth-store";
-import { useSellerStore } from "@/store/seller-store";
-import { deriveSellerNotifications, getSellerUnreadCount } from "@/services/seller-notifications";
 import { useTranslation } from "@/hooks/useTranslation";
 import { UserRole } from "@/types";
 import authService from "@/services/auth";
+import {
+  getPathnameOnly,
+  loadNavHistoryState,
+  resolveBackNavigation,
+  saveNavHistoryState,
+} from "@/lib/navigation-history";
+import { markReturningToDirectory } from "@/lib/directory-state";
 import RoleSwitchModal from "./RoleSwitchModal";
 
 interface AppHeaderProps {
@@ -55,64 +60,31 @@ export default function AppHeader({}: AppHeaderProps) {
 
   const displayName = user?.name || `${t("dashboard.defaultUser")} ${user?.mobile?.slice(-4) || ""}`;
 
-  const sellerOrders = useSellerStore((state) => state.orders);
-  const sellerQuotations = useSellerStore((state) => state.quotations);
-  const sellerBookings = useSellerStore((state) => state.bookings);
-  const sellerProducts = useSellerStore((state) => state.products);
-  const sellerVerification = useSellerStore((state) => state.verificationStatus);
-  const sellerLastReg = useSellerStore((state) => state.lastRegistrationResult);
-  const sellerReadIds = useSellerStore((state) => state.readNotificationIds);
-
-  const sellerUnreadCount = React.useMemo(() => {
-    if (activeRole !== "seller") return 0;
-    const list = deriveSellerNotifications({
-      orders: sellerOrders,
-      quotations: sellerQuotations,
-      bookings: sellerBookings,
-      products: sellerProducts,
-      verificationStatus: sellerVerification,
-      lastRegistrationResult: sellerLastReg,
-      readNotificationIds: sellerReadIds,
-    });
-    return getSellerUnreadCount(list);
-  }, [
-    activeRole,
-    sellerOrders,
-    sellerQuotations,
-    sellerBookings,
-    sellerProducts,
-    sellerVerification,
-    sellerLastReg,
-    sellerReadIds,
-  ]);
-
   const handleHeaderBack = () => {
-    if (pathname === "/dashboard/marketplace/payment") {
-      router.push("/dashboard/marketplace/cart");
-    } else if (
-      pathname === "/dashboard/marketplace/cart" ||
-      pathname === "/dashboard/marketplace/order-confirmation" ||
-      pathname.startsWith("/dashboard/marketplace/")
-    ) {
-      router.push("/dashboard/marketplace");
-    } else if (pathname.startsWith("/dashboard/schemes/")) {
-      router.push("/dashboard/schemes");
-    } else if (pathname === "/dashboard/consultations/call") {
-      router.push("/dashboard/consultations");
-    } else if (pathname === "/dashboard/bookings") {
-      router.push("/dashboard/machinery");
-    } else if (pathname === "/dashboard/market-prices") {
-      if (typeof window !== "undefined" && window.location.search.includes("crop=")) {
-        router.push("/dashboard/market-prices");
-      } else {
-        router.push("/dashboard");
-      }
-    } else {
-      router.push("/dashboard");
+    const currentFullUrl =
+      typeof window !== "undefined"
+        ? `${pathname}${window.location.search}`
+        : pathname;
+    const currentState = loadNavHistoryState(activeRole);
+    const resolution = resolveBackNavigation(
+      currentState,
+      currentFullUrl,
+      activeRole
+    );
+    saveNavHistoryState(resolution.nextState);
+
+    if (!resolution.target) {
+      return;
     }
+
+    if (resolution.returningFromDetail) {
+      markReturningToDirectory(getPathnameOnly(resolution.target));
+    }
+
+    router.push(resolution.target);
   };
 
-  // Shared header provides the single consistent back button on all dashboard subpages
+  // Shared header provides the single consistent back button on all dashboard subpages (hidden on root /dashboard)
   const showHeaderBack = isSubPage;
 
   return (
@@ -140,8 +112,8 @@ export default function AppHeader({}: AppHeaderProps) {
               className="flex items-center gap-2.5 transition active:scale-95"
               aria-label="RaituSevak360 Home"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#E4F0DD] text-[#24833A] shadow-xs">
-                <Sprout size={22} strokeWidth={2.4} />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white p-1 shadow-xs ring-1 ring-[#DCE8DA]">
+                <BrandLogo size={32} />
               </div>
               <div className="flex flex-col">
                 <span className="text-base font-extrabold tracking-tight text-[#174D25] leading-tight">
@@ -220,24 +192,18 @@ export default function AppHeader({}: AppHeaderProps) {
               )}
             </div>
 
-            {/* Notifications Button */}
-            <Link
-              id="btn-header-notifications"
-              href="/dashboard/notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-2xs transition hover:bg-gray-50 hover:text-[#24833A] active:scale-95"
-              aria-label="Notifications"
-            >
-              <Bell size={16} />
-              {activeRole === "seller" ? (
-                sellerUnreadCount > 0 ? (
-                  <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#24833A] px-1 text-[9px] font-bold text-white shadow-2xs ring-2 ring-white">
-                    {sellerUnreadCount}
-                  </span>
-                ) : null
-              ) : (
+            {/* Notifications Button (Hidden for Farmer and Seller roles) */}
+            {activeRole !== "farmer" && activeRole !== "seller" && (
+              <Link
+                id="btn-header-notifications"
+                href="/dashboard/notifications"
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-2xs transition hover:bg-gray-50 hover:text-[#24833A] active:scale-95"
+                aria-label="Notifications"
+              >
+                <Bell size={16} />
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#24833A] ring-2 ring-white" />
-              )}
-            </Link>
+              </Link>
+            )}
 
             {/* Profile Avatar / Name Link */}
             <Link

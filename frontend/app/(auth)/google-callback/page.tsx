@@ -3,7 +3,6 @@
 import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Sprout } from "lucide-react";
 import authService from "@/services/auth";
 import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -63,15 +62,11 @@ function GoogleCallbackContent() {
   }, [searchParams, router, setAuth, t]);
 
   return (
-    <AuthPageLayout>
-      <div className="my-auto rounded-3xl border border-[#DCE7D6] bg-white p-6 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A]">
-          <Sprout size={26} strokeWidth={2.2} />
-        </div>
-
+    <AuthPageLayout topBackHref="/login" topBackLabel={t("auth.backToLogin")}>
+      <div className="py-2 text-center">
         {error ? (
           <>
-            <h1 className="text-lg font-bold text-[#174D25]">
+            <h1 className="text-lg font-extrabold text-[#14532D]">
               {t("googleAuth.failedTitle")}
             </h1>
             <div className="mt-4 text-left">
@@ -79,18 +74,18 @@ function GoogleCallbackContent() {
             </div>
             <Link
               href="/login"
-              className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#24833A] px-4 text-sm font-semibold text-white transition hover:bg-[#1D7031]"
+              className="mt-2 inline-flex min-h-[46px] w-full items-center justify-center rounded-xl bg-[#14532D] px-4 text-sm font-bold text-white transition hover:bg-[#0F3F22]"
             >
               {t("googleAuth.backToLogin")}
             </Link>
           </>
         ) : (
           <>
-            <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-[#24833A] border-t-transparent" />
-            <h1 className="text-base font-bold text-[#174D25]">
+            <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-2 border-[#14532D] border-t-transparent" />
+            <h1 className="text-base font-extrabold text-[#14532D]">
               {t("googleAuth.completingTitle")}
             </h1>
-            <p className="mt-1 text-xs font-medium text-gray-500">
+            <p className="mt-1 text-xs font-medium text-[#3E5647]">
               {t("googleAuth.completingSubtitle")}
             </p>
           </>
@@ -104,8 +99,8 @@ export default function GoogleCallbackPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F8EE]">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#24833A] border-t-transparent" />
+        <div className="flex min-h-screen items-center justify-center bg-[#14532D]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-white border-t-transparent" />
         </div>
       }
     >

@@ -1,6 +1,12 @@
 export type GovernmentLevel = 'central' | 'state';
-export type SchemeStatus = 'active' | 'upcoming' | 'closed';
-export type SchemeFilterType = 'all' | 'active' | 'upcoming' | 'central' | 'state';
+export type SchemeStatus = 'active' | 'closed' | 'unverified';
+export type SchemeFilterType =
+  | 'all'
+  | 'active'
+  | 'closed'
+  | 'unverified'
+  | 'central'
+  | 'state';
 
 export interface SchemeEligibilityCriteria {
   targetBeneficiaries: string[];
@@ -50,11 +56,38 @@ export interface SchemeBenefit {
   paymentFrequency: string;
 }
 
+export interface LocalizedSchemeContent {
+  name: string;
+  shortName?: string;
+  ministry: string;
+  department?: string;
+  shortDescription: string;
+  statusNote?: string;
+  detailedObjectives: string[];
+  benefitHeadline: string;
+  benefitDescription: string;
+  amountOrSubsidy: string;
+  paymentFrequency: string;
+  targetBeneficiaries: string[];
+  landholdingRequirement: string;
+  locationState: string;
+  incomeOrExclusions: string[];
+  otherConditions: string[];
+  documents: SchemeDocument[];
+  applicationDeadline: string;
+  schemePeriod: string;
+  howToApplySummary: string;
+  howToApplySteps: string[];
+  howToApplyNote?: string;
+}
+
 export interface GovernmentScheme {
   id: string;
   name: string;
   shortName?: string;
   shortDescription: string;
+  detailedObjectives: string[];
+  statusNote?: string;
   governmentLevel: GovernmentLevel;
   ministry: string;
   department?: string;
@@ -73,7 +106,7 @@ export interface GovernmentScheme {
   source: SchemeSource;
   lastVerified: string;
   tags: string[];
-  isPotentiallyEligible?: boolean;
+  localizedTe?: LocalizedSchemeContent;
 }
 
 export interface SchemeEligibilityEvaluation {

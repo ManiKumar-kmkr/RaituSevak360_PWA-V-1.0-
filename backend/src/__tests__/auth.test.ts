@@ -1,4 +1,9 @@
-import authService, { hashPassword, verifyPassword } from '../services/auth.service';
+import authService, {
+  hashPassword,
+  verifyPassword,
+  seedDevelopmentDemoUsers,
+  isDemoAuthEnabled,
+} from '../services/auth.service';
 import config from '../config/environment';
 
 describe('Backend Authentication Service (Email/Password + Google OAuth)', () => {
@@ -206,6 +211,88 @@ describe('Backend Authentication Service (Email/Password + Google OAuth)', () =>
       config.google.clientId = prevId;
       config.google.clientSecret = prevSecret;
       global.fetch = origFetch;
+    }
+  });
+
+  test('disables demo seeding in production or when DEMO_AUTH_ENABLED is false', async () => {
+    const prevEnv = config.env;
+    const prevDemoEnabled = config.demoAuthEnabled;
+
+    try {
+      config.env = 'production';
+      config.demoAuthEnabled = true;
+      expect(isDemoAuthEnabled()).toBe(false);
+      expect(seedDevelopmentDemoUsers()).toEqual([]);
+
+      await expect(authService.login('5555555555', 'Demo@123')).rejects.toThrow(
+        /valid 10-digit/i
+      );
+
+      config.env = 'development';
+      config.demoAuthEnabled = false;
+      expect(isDemoAuthEnabled()).toBe(false);
+      expect(seedDevelopmentDemoUsers()).toEqual([]);
+    } finally {
+      config.env = prevEnv;
+      config.demoAuthEnabled = prevDemoEnabled;
+    }
+  });
+
+  test('seeds development demo accounts idempotently and authenticates all 5 roles', async () => {
+    const prevEnv = config.env;
+    const prevDemoEnabled = config.demoAuthEnabled;
+
+    try {
+      config.env = 'development';
+      config.demoAuthEnabled = true;
+      expect(isDemoAuthEnabled()).toBe(true);
+
+      const seeded = seedDevelopmentDemoUsers();
+      expect(seeded).toHaveLength(5);
+
+      const expectedAccounts = [
+        { mobile: '9999999999', role: 'farmer', email: 'demo.farmer@example.test' },
+        { mobile: '8888888888', role: 'seller', email: 'demo.seller@example.test' },
+        { mobile: '7777777777', role: 'expert', email: 'demo.expert@example.test' },
+        { mobile: '6666666666', role: 'student', email: 'demo.student@example.test' },
+        { mobile: '5555555555', role: 'government', email: 'demo.government@example.test' },
+      ];
+
+      for (const account of expectedAccounts) {
+        const result = await authService.login(account.mobile, 'Demo@123');
+        expect(result.token).toBeTruthy();
+        expect(result.user.role).toBe(account.role);
+        expect(result.user.email).toBe(account.email);
+        expect((result.user as unknown as Record<string, unknown>).passwordHash).toBeUndefined();
+      }
+
+      // Rejects invalid password & non-demo 5-prefixed mobile numbers
+      await expect(authService.login('9999999999', 'WrongPass123')).rejects.toThrow(
+        /invalid mobile number or password/i
+      );
+      await expect(authService.login('5123456789', 'Demo@123')).rejects.toThrow(
+        /valid 10-digit/i
+      );
+
+      // Supports Farmer <-> Seller role switching; blocks switching for Expert/Student/Government
+      const farmerSession = await authService.login('9999999999', 'Demo@123');
+      const toSeller = await authService.switchRole(farmerSession.user.id, 'seller');
+      expect(toSeller.user.role).toBe('seller');
+
+      // Repeated seeding does not overwrite existing modified role/record or duplicate users
+      const reseeded = seedDevelopmentDemoUsers();
+      expect(reseeded).toHaveLength(5);
+      const afterReseedFarmer = await authService.login('9999999999', 'Demo@123');
+      expect(afterReseedFarmer.user.id).toBe(farmerSession.user.id);
+      expect(afterReseedFarmer.user.role).toBe('seller');
+
+      const expertSession = await authService.login('7777777777', 'Demo@123');
+      await expect(authService.switchRole(expertSession.user.id, 'farmer')).rejects.toThrow(
+        /only available between Farmer and Seller/i
+      );
+    } finally {
+      config.env = prevEnv;
+      config.demoAuthEnabled = prevDemoEnabled;
     }
   });
 });

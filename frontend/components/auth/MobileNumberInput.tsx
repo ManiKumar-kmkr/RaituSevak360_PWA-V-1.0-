@@ -1,6 +1,7 @@
 "use client";
 
 import React, { forwardRef } from "react";
+import { Phone } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 
 export interface MobileNumberInputProps {
@@ -44,7 +45,7 @@ const MobileNumberInput = forwardRef<HTMLInputElement, MobileNumberInputProps>(
         {effectiveLabel && (
           <label
             htmlFor={id}
-            className="mb-1.5 block text-xs font-semibold text-[#174D25] sm:text-sm"
+            className="mb-1.5 block text-[14px] font-bold text-[#0F291A]"
           >
             {effectiveLabel}
           </label>
@@ -52,19 +53,20 @@ const MobileNumberInput = forwardRef<HTMLInputElement, MobileNumberInputProps>(
 
         <div
           className={`
-            flex h-12 w-full overflow-hidden rounded-xl border bg-white
-            shadow-sm transition
+            flex min-h-[48px] w-full overflow-hidden rounded-xl border-[1.5px] bg-[#F8FAF5]
+            transition
             ${
               error
-                ? "border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-200"
-                : "border-gray-300 focus-within:border-[#24833A] focus-within:ring-2 focus-within:ring-[#24833A]/20"
+                ? "border-[#B91C1C] focus-within:border-[#B91C1C] focus-within:bg-white focus-within:ring-2 focus-within:ring-red-200"
+                : "border-[#BDD3BE] focus-within:border-[#16A34A] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#16A34A]/15"
             }
             ${disabled ? "bg-gray-100 opacity-70" : ""}
           `}
         >
-          {/* Country Code Prefix */}
-          <div className="flex items-center border-r border-gray-300 bg-gray-50 px-3 text-xs font-semibold text-gray-700 sm:text-sm">
-            +91
+          {/* Country Code Prefix matching demo .auth-country-prefix */}
+          <div className="flex shrink-0 items-center gap-1.5 border-r border-[#DCE8DA] bg-[#ECFDF3] px-3 text-[15px] font-bold text-[#14532D]">
+            <Phone size={14} className="text-[#14532D]" aria-hidden="true" />
+            <span>+91</span>
           </div>
 
           {/* Number Input */}
@@ -79,10 +81,10 @@ const MobileNumberInput = forwardRef<HTMLInputElement, MobileNumberInputProps>(
             disabled={disabled}
             value={value}
             onChange={handleInputChange}
-            placeholder={placeholder}
+            placeholder={effectivePlaceholder}
             className="
-              min-w-0 flex-1 bg-white px-3 text-sm text-gray-900 outline-none
-              caret-[#24833A] placeholder:text-gray-400
+              min-w-0 flex-1 bg-transparent px-3 text-[15px] text-[#0F291A] outline-none
+              caret-[#16A34A] placeholder:text-[#5C7365]/70
             "
           />
         </div>

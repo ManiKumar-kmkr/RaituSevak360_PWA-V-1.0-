@@ -1,146 +1,171 @@
-import { LabourWorker, LabourBooking, LabourWorkType } from "@/types/labour";
+import { LabourWorker, LabourWorkType } from "@/types/labour";
+import {
+  LocationFilterCriteria,
+  GeoCoordinates,
+  filterByLocation,
+  sortByProximity,
+} from "@/lib/locations";
+import { DEV_SAMPLES_ENABLED } from "@/services/marketplace";
 
 export const SAMPLE_WORKERS: LabourWorker[] = [
   {
     id: "wrk-01",
-    name: "Anji Reddy & Team",
-    avatar: "AR",
+    name: "Sample Harvest Crew (Tenali)",
+    avatar: "HC",
+    workerType: "crew",
+    crewSize: 8,
     workTypes: ["harvesting", "sowing", "general"],
     specialization: "Paddy & Cotton Harvesting Crew",
-    skills: ["Sickle Harvesting", "Threshing", "Transplanting", "Bale Loading"],
+    skills: ["Sickle Harvesting", "Threshing", "Transplanting", "Crop Bundling"],
     experienceYears: 8,
-    rating: 4.9,
-    reviewCount: 42,
     dailyRate: 500,
-    hourlyRate: 70,
-    location: "Tenali",
+    wageUnit: "per_day",
+    location: "Tenali, Guntur, Andhra Pradesh",
+    village: "Tenali",
     mandal: "Tenali",
     district: "Guntur",
-    distanceKm: 3.4,
+    state: "Andhra Pradesh",
+    preferredLocations: ["Tenali", "Ponnur", "Tadikonda"],
+    coordinates: { lat: 16.2428, lng: 80.6442 },
     availability: "available",
-    languages: ["Telugu", "Hindi"],
-    verified: true,
-    bio: "Experienced 8-member harvest crew specializing in fast paddy harvesting, mechanical bundling, and seasonal cotton picking. Reliable and punctual.",
-    completedJobs: 128,
-    crewSize: 8,
-    phone: "+91 98480 12345",
+    languages: ["Telugu"],
+    bio: "Sample listing for an 8-member agricultural harvest group experienced in paddy cutting and bundling.",
+    contactConsent: false,
+    photoConsent: false,
+    lastUpdated: "2026-12-10",
+    isSample: true,
   },
   {
     id: "wrk-02",
-    name: "K. Venkateswarlu",
-    avatar: "KV",
+    name: "Sample Crop Spraying Worker",
+    avatar: "SW",
+    workerType: "individual",
     workTypes: ["spraying"],
-    specialization: "Precision Chemical & Organic Spraying",
-    skills: ["Power Sprayer", "Battery Backpack", "Pesticide Safety", "Neem Formulation"],
+    specialization: "Knapsack & Power Sprayer Operator",
+    skills: ["Power Sprayer", "Battery Backpack", "Protective Gear Handling"],
     experienceYears: 6,
-    rating: 4.8,
-    reviewCount: 31,
     dailyRate: 550,
-    hourlyRate: 80,
-    location: "Mangalagiri",
+    wageUnit: "per_day",
+    location: "Mangalagiri, Guntur, Andhra Pradesh",
+    village: "Mangalagiri",
     mandal: "Mangalagiri",
     district: "Guntur",
-    distanceKm: 5.2,
+    state: "Andhra Pradesh",
+    preferredLocations: ["Mangalagiri", "Amaravati", "Tadikonda"],
+    coordinates: { lat: 16.4307, lng: 80.5681 },
     availability: "available",
     languages: ["Telugu"],
-    verified: true,
-    bio: "Certified crop protection applicator with calibrated nozzle spraying techniques. Ensures uniform droplet distribution with minimal chemical waste.",
-    completedJobs: 86,
-    phone: "+91 98481 23456",
+    bio: "Sample listing for an experienced battery backpack and power sprayer field operator.",
+    contactConsent: false,
+    photoConsent: false,
+    lastUpdated: "2026-12-09",
+    isSample: true,
   },
   {
     id: "wrk-03",
-    name: "Lakshmamma Labour Crew",
-    avatar: "LL",
+    name: "Sample Nursery & Weeding Crew",
+    avatar: "NW",
+    workerType: "crew",
+    crewSize: 12,
     workTypes: ["sowing", "weeding"],
-    specialization: "Nursery Transplantation & Weeding Collective",
-    skills: ["Line Sowing", "Hand Weeding", "Paddy Mat Nursery", "Herbicide Spotting"],
+    specialization: "Seedling Transplantation & Weeding Group",
+    skills: ["Line Sowing", "Hand Weeding", "Paddy Nursery"],
     experienceYears: 11,
-    rating: 4.9,
-    reviewCount: 64,
     dailyRate: 450,
-    hourlyRate: 65,
-    location: "Wardhannapet",
+    wageUnit: "per_day",
+    location: "Wardhannapet, Warangal, Telangana",
+    village: "Wardhannapet",
     mandal: "Wardhannapet",
     district: "Warangal",
-    distanceKm: 4.1,
+    state: "Telangana",
+    preferredLocations: ["Wardhannapet", "Narsampet", "Geesugonda"],
+    coordinates: { lat: 17.7815, lng: 79.5892 },
     availability: "available",
     languages: ["Telugu"],
-    verified: true,
-    bio: "Skilled women's cooperative specialized in delicate paddy seedling transplantation and intensive row weeding. Fast work pace with high survival rate.",
-    completedJobs: 175,
-    crewSize: 12,
-    phone: "+91 98482 34567",
+    bio: "Sample listing for a 12-worker sowing and field weeding group serving Warangal mandals.",
+    contactConsent: false,
+    photoConsent: false,
+    lastUpdated: "2026-12-08",
+    isSample: true,
   },
   {
     id: "wrk-04",
-    name: "B. Srinivas",
-    avatar: "BS",
+    name: "Sample General Farm Worker",
+    avatar: "GF",
+    workerType: "individual",
     workTypes: ["harvesting", "general"],
-    specialization: "Cotton Plucking & General Farm Hand",
-    skills: ["Cotton Picking", "Post-Harvest Drying", "Farm Fencing", "Canal Cleaning"],
+    specialization: "Cotton Picking & Field Work",
+    skills: ["Cotton Picking", "Bund Repair", "Canal Cleaning"],
     experienceYears: 5,
-    rating: 4.7,
-    reviewCount: 22,
     dailyRate: 420,
-    hourlyRate: 60,
-    location: "Hanamkonda",
+    wageUnit: "per_day",
+    location: "Kazipet, Hanamkonda, Telangana",
+    village: "Madikonda",
     mandal: "Kazipet",
-    district: "Warangal",
-    distanceKm: 6.8,
+    district: "Hanamkonda",
+    state: "Telangana",
+    preferredLocations: ["Kazipet", "Hanamkonda"],
+    coordinates: { lat: 17.9784, lng: 79.5122 },
     availability: "available",
     languages: ["Telugu", "Hindi"],
-    verified: true,
-    bio: "Hardworking agricultural worker for heavy fieldwork, crop loading, bund repair, and seasonal harvest plucking.",
-    completedJobs: 49,
-    phone: "+91 98483 45678",
+    bio: "Sample listing for seasonal cotton harvesting and general farm field tasks.",
+    contactConsent: false,
+    photoConsent: false,
+    lastUpdated: "2026-12-07",
+    isSample: true,
   },
   {
     id: "wrk-05",
-    name: "M. Ramaiah",
-    avatar: "MR",
+    name: "Sample Irrigation & Trench Worker",
+    avatar: "IW",
+    workerType: "individual",
     workTypes: ["general", "weeding"],
-    specialization: "Irrigation Channels & Soil Preparation",
-    skills: ["Drip Maintenance", "Trench Digging", "Fertilizer Broadcast", "Ridge Making"],
+    specialization: "Irrigation Channels & Ridge Preparation",
+    skills: ["Drip Maintenance", "Trench Digging", "Ridge Making"],
     experienceYears: 9,
-    rating: 4.6,
-    reviewCount: 38,
     dailyRate: 500,
-    hourlyRate: 75,
-    location: "Miryalaguda",
+    wageUnit: "per_day",
+    location: "Miryalaguda, Nalgonda, Telangana",
+    village: "Miryalaguda",
     mandal: "Miryalaguda",
     district: "Nalgonda",
-    distanceKm: 8.5,
-    availability: "busy",
+    state: "Telangana",
+    preferredLocations: ["Miryalaguda", "Suryapet"],
+    coordinates: { lat: 16.874, lng: 79.566 },
+    availability: "unavailable",
     languages: ["Telugu"],
-    verified: true,
-    bio: "Experienced irrigation specialist managing canal outlets, drip filter cleaning, and pre-monsoon field preparation.",
-    completedJobs: 92,
-    phone: "+91 98484 56789",
+    bio: "Sample listing for canal outlet clearing and pre-sowing field preparation.",
+    contactConsent: false,
+    photoConsent: false,
+    lastUpdated: "2026-12-05",
+    isSample: true,
   },
   {
     id: "wrk-06",
-    name: "Savitri Farm Collective",
-    avatar: "SC",
+    name: "Sample Chilli Harvest Collective",
+    avatar: "CC",
+    workerType: "crew",
+    crewSize: 10,
     workTypes: ["harvesting", "weeding"],
-    specialization: "Chilli & Vegetable Harvesting",
-    skills: ["Grade-wise Sorting", "Chilli Picking", "Drying Yard Management", "Packaging"],
+    specialization: "Chilli & Vegetable Picking Group",
+    skills: ["Chilli Picking", "Sorting", "Drying Yard Handling"],
     experienceYears: 7,
-    rating: 4.8,
-    reviewCount: 45,
     dailyRate: 460,
-    hourlyRate: 65,
-    location: "Khammam Rural",
+    wageUnit: "per_day",
+    location: "Khammam, Telangana",
+    village: "Khammam Rural",
     mandal: "Khammam",
     district: "Khammam",
-    distanceKm: 4.7,
+    state: "Telangana",
+    preferredLocations: ["Khammam", "Madhira", "Wyra"],
+    coordinates: { lat: 17.2473, lng: 80.1514 },
     availability: "available",
     languages: ["Telugu"],
-    verified: true,
-    bio: "Experienced in export-quality Teja chilli plucking, stalk trimming, and sorting. Guarantees damage-free harvest handling.",
-    completedJobs: 110,
-    crewSize: 10,
-    phone: "+91 98485 67890",
+    bio: "Sample listing for seasonal chilli plucking and post-harvest yard sorting.",
+    contactConsent: false,
+    photoConsent: false,
+    lastUpdated: "2026-12-06",
+    isSample: true,
   },
 ];
 
@@ -149,14 +174,18 @@ export const labourService = {
     workType?: LabourWorkType;
     search?: string;
     availability?: string;
+    location?: LocationFilterCriteria;
+    userCoords?: GeoCoordinates | null;
     userProfile?: LabourWorker | null;
   }): Promise<LabourWorker[]> => {
-    let result = [...SAMPLE_WORKERS];
+    let result: LabourWorker[] = DEV_SAMPLES_ENABLED ? [...SAMPLE_WORKERS] : [];
 
-    // Connect user-created active labour profile to discovery
-    // Inactive profile (isActive === false) is excluded from active discovery
+    // Connect user-created active labour profile to discovery when discoverable
     if (filters?.userProfile && filters.userProfile.isActive !== false) {
-      result = [filters.userProfile, ...result.filter((w) => w.id !== filters.userProfile!.id)];
+      result = [
+        filters.userProfile,
+        ...result.filter((w) => w.id !== filters.userProfile!.id),
+      ];
     }
 
     if (filters?.workType && filters.workType !== "all") {
@@ -167,6 +196,10 @@ export const labourService = {
       result = result.filter((w) => w.availability === filters.availability);
     }
 
+    if (filters?.location) {
+      result = filterByLocation(result, filters.location);
+    }
+
     if (filters?.search && filters.search.trim()) {
       const q = filters.search.toLowerCase().trim();
       result = result.filter(
@@ -175,12 +208,13 @@ export const labourService = {
           w.specialization.toLowerCase().includes(q) ||
           w.location.toLowerCase().includes(q) ||
           w.district.toLowerCase().includes(q) ||
+          w.mandal.toLowerCase().includes(q) ||
           w.skills.some((s) => s.toLowerCase().includes(q)) ||
           w.workTypes.some((wt) => wt.toLowerCase().includes(q))
       );
     }
 
-    return result;
+    return sortByProximity(result, filters?.userCoords || null);
   },
 
   getWorkerById: async (
@@ -189,6 +223,9 @@ export const labourService = {
   ): Promise<LabourWorker | undefined> => {
     if (userProfile && userProfile.id === id) {
       return userProfile;
+    }
+    if (!DEV_SAMPLES_ENABLED) {
+      return undefined;
     }
     return SAMPLE_WORKERS.find((w) => w.id === id);
   },

@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  ArrowLeft,
   Calendar,
   Droplets,
   Wind,
@@ -15,7 +14,6 @@ import {
 import { DailyForecastItem } from '../../types/weather';
 import { useTranslation } from '../../hooks/useTranslation';
 import { getWeatherConditionIcon } from './WeatherOverview';
-import BackButton from '@/components/ui/BackButton';
 
 interface WeatherForecastDetailProps {
   daily: DailyForecastItem[];
@@ -63,19 +61,6 @@ export default function WeatherForecastDetail({
 
   return (
     <div id="weather-view-forecast" className="flex flex-col gap-5 w-full">
-      {/* Header bar with Back button */}
-      <div className="flex items-center justify-between">
-        <BackButton
-          onClick={onBackToOverview}
-          label={t('weather.forecast.backToOverview')}
-        />
-
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF7EE] px-3 py-1 text-xs font-bold text-[#16803A] border border-[#86EFAC]">
-          <Calendar size={13} />
-          <span>7-Day Cycle</span>
-        </div>
-      </div>
-
       {/* Screen Title & Subtitle — Solid High Contrast Gradient Hero */}
       <div
         className="rounded-3xl border border-[#174D25] p-6 sm:p-7 text-white shadow-sm"

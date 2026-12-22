@@ -1,1071 +1,1080 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  Search,
-  MapPin,
   Tractor,
-  Calendar as CalendarIcon,
-  ShieldCheck,
-  ChevronRight,
-  X,
-  CreditCard,
-  Phone,
-  Check,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Sparkles,
   Plus,
-  Edit2,
-  Power,
-  Fuel,
-  Gauge,
-  AlertTriangle,
-  Layers,
-  Wrench,
-  Camera,
-  Tag,
-  User,
+  Search,
+  Edit3,
+  Trash2,
+  Eye,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  ImagePlus,
+  MapPin,
+  Phone,
+  UserCheck,
 } from "lucide-react";
+
 import { useSellerStore } from "@/store/seller-store";
+import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
+import { SellerEquipment, EquipmentCategory } from "@/types/seller";
 import {
-  EquipmentCategory,
-  EquipmentDuration,
-  SellerEquipment,
-  SellerEquipmentBooking,
-  EquipmentBookingStatus,
-} from "@/types/seller";
-import { Button } from "@/components/ui/Button";
-import { BackButton } from "@/components/ui/BackButton";
+  SUPPORTED_STATES,
+  DISTRICTS_BY_STATE,
+  MANDALS_BY_DISTRICT,
+  formatListingLocation,
+} from "@/lib/locations";
+import { normalizeIndianPhone, formatIndianPhone } from "@/lib/contact";
+import { resolveListingImage } from "@/lib/listing-images";
+import SafeListingImage from "@/components/discovery/SafeListingImage";
 
-const EQUIPMENT_CATEGORIES: EquipmentCategory[] = [
-  "Tractors",
-  "Harvesters",
-  "Harvesters / Implements",
-  "Drone",
-  "Other",
+const EQUIPMENT_CATEGORIES: { value: EquipmentCategory; label: string; presetImg: string }[] = [
+  { value: "Tractors", label: "Tractors", presetImg: "/images/listings/tractor.svg" },
+  { value: "Harvesters", label: "Harvesters", presetImg: "/images/listings/harvester.svg" },
+  { value: "Rotavators", label: "Rotavators", presetImg: "/images/listings/rotavator.svg" },
+  { value: "Cultivators", label: "Cultivators", presetImg: "/images/listings/rotavator.svg" },
+  { value: "Sprayers", label: "Sprayers", presetImg: "/images/listings/drone-sprayer.svg" },
+  { value: "Other", label: "Other Implements", presetImg: "/images/listings/sprayer-tools.svg" },
 ];
 
-const PRESET_IMAGES: { label: string; url: string; category: EquipmentCategory }[] = [
-  {
-    label: "Tractor (47-55 HP)",
-    url: "https://images.unsplash.com/photo-1592861956120-e524fc739696?auto=format&fit=crop&w=600&q=80",
-    category: "Tractors",
-  },
-  {
-    label: "Combine Harvester",
-    url: "https://images.unsplash.com/photo-1543883072-a193cb9d4692?auto=format&fit=crop&w=600&q=80",
-    category: "Harvesters",
-  },
-  {
-    label: "Agriculture Drone Sprayer",
-    url: "https://images.unsplash.com/photo-1527977966376-1c8408f9f108?auto=format&fit=crop&w=600&q=80",
-    category: "Drone",
-  },
-  {
-    label: "Rotavator / Cultivator",
-    url: "https://images.unsplash.com/photo-1589923188900-85dae523342b?auto=format&fit=crop&w=600&q=80",
-    category: "Harvesters / Implements",
-  },
-];
+const CONDITION_OPTIONS = ["Excellent", "Good", "Working Condition"];
 
 export default function SellerEquipmentPage() {
-  const router = useRouter();
   const { t } = useTranslation();
-
-  const equipmentList = useSellerStore((state) => state.equipment || []);
-  const bookings = useSellerStore((state) => state.bookings || []);
+  const user = useAuthStore((state) => state.user);
+  const equipment = useSellerStore((state) => state.equipment || []);
+  const onboardingData = useSellerStore((state) => state.onboardingData);
   const addEquipment = useSellerStore((state) => state.addEquipment);
   const updateEquipment = useSellerStore((state) => state.updateEquipment);
   const toggleEquipmentStatus = useSellerStore((state) => state.toggleEquipmentStatus);
-  const updateBookingStatus = useSellerStore((state) => state.updateBookingStatus);
+  const deleteEquipment = useSellerStore((state) => state.deleteEquipment);
 
-  // Tab mode: "fleet" (My Equipment Fleet) vs "bookings" (Incoming Bookings)
-  const [viewMode, setViewMode] = useState<"fleet" | "bookings">("fleet");
-
-  // Fleet Filter & Search
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingEquipment, setEditingEquipment] = useState<SellerEquipment | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SellerEquipment | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Bookings Filter
-  const [bookingFilter, setBookingFilter] = useState<"all" | EquipmentBookingStatus>("all");
+  // Form State
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState<EquipmentCategory>("Tractors");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [hpCapacity, setHpCapacity] = useState("");
+  const [condition, setCondition] = useState("Good");
+  const [pricePerHour, setPricePerHour] = useState("");
+  const [dailyRate, setDailyRate] = useState("");
+  const [operatorIncluded, setOperatorIncluded] = useState(true);
+  const [fuelIncluded, setFuelIncluded] = useState(false);
+  const [transportIncluded, setTransportIncluded] = useState(false);
+  const [fuelAndTransportNote, setFuelAndTransportNote] = useState("");
+  const [description, setDescription] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [stateName, setStateName] = useState("Telangana");
+  const [district, setDistrict] = useState("Warangal");
+  const [mandal, setMandal] = useState("");
+  const [village, setVillage] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [whatsappPhone, setWhatsappPhone] = useState("");
+  const [isAvailable, setIsAvailable] = useState(true);
+  const [imageUrl, setImageUrl] = useState("/images/listings/tractor.svg");
+  const [contactConsent, setContactConsent] = useState(true);
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Add / Edit Equipment Modal State
-  const [isFormModalOpen, setIsFormModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<SellerEquipment | null>(null);
-
-  // Form Fields
-  const [formName, setFormName] = useState("");
-  const [formCategory, setFormCategory] = useState<EquipmentCategory>("Tractors");
-  const [formDescription, setFormDescription] = useState("");
-  const [formLocation, setFormLocation] = useState("");
-  const [formPricePerHour, setFormPricePerHour] = useState<number | "">("");
-  const [formSecurityDeposit, setFormSecurityDeposit] = useState<number | "">("");
-  const [formImageUrl, setFormImageUrl] = useState(PRESET_IMAGES[0].url);
-  const [formHp, setFormHp] = useState("");
-  const [formFuel, setFormFuel] = useState("Diesel");
-  const [formModel, setFormModel] = useState("");
-  const [formCapacity, setFormCapacity] = useState("");
-  const [formStatus, setFormStatus] = useState<"active" | "inactive">("active");
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
-
-  // Booking Detail Modal
-  const [selectedBooking, setSelectedBooking] = useState<SellerEquipmentBooking | null>(null);
-
-  // Filtered Equipment List
-  const filteredEquipment = useMemo(() => {
-    return equipmentList.filter((item) => {
-      if (selectedCategory !== "All" && item.category !== selectedCategory) {
-        return false;
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        return (
-          item.name.toLowerCase().includes(q) ||
-          item.location.toLowerCase().includes(q) ||
-          item.category.toLowerCase().includes(q)
-        );
-      }
-      return true;
-    });
-  }, [equipmentList, selectedCategory, searchQuery]);
-
-  // Filtered Bookings List
-  const filteredBookings = useMemo(() => {
-    return bookings.filter((b) => {
-      if (bookingFilter !== "all" && b.status !== bookingFilter) {
-        return false;
-      }
-      return true;
-    });
-  }, [bookings, bookingFilter]);
-
-  // Stats
-  const activeFleetCount = useMemo(() => {
-    return equipmentList.filter(
-      (e) => (e.status ?? (e.isAvailable ? "active" : "inactive")) === "active"
-    ).length;
-  }, [equipmentList]);
-
-  const activeBookingsCount = useMemo(() => {
-    return bookings.filter(
-      (b) => b.status === "Pending" || b.status === "Confirmed" || b.status === "Active"
-    ).length;
-  }, [bookings]);
-
-  // Open Form for Adding New Equipment
-  const handleOpenAddForm = () => {
-    setEditingItem(null);
-    setFormName("");
-    setFormCategory("Tractors");
-    setFormDescription("");
-    setFormLocation("Warangal Agriculture Market Yard");
-    setFormPricePerHour(700);
-    setFormSecurityDeposit(2000);
-    setFormImageUrl(PRESET_IMAGES[0].url);
-    setFormHp("50 HP");
-    setFormFuel("Diesel");
-    setFormModel("2025 Model");
-    setFormCapacity("Heavy Duty Implements");
-    setFormStatus("active");
-    setFormErrors({});
-    setIsFormModalOpen(true);
+  const resetForm = (existing?: SellerEquipment | null) => {
+    if (existing) {
+      setName(existing.name);
+      setCategory(existing.category);
+      setBrand(existing.brand || "");
+      setModel(existing.model || existing.specifications?.model || "");
+      setHpCapacity(existing.specifications?.hp || existing.specifications?.capacity || "");
+      setCondition(existing.condition || "Good");
+      setPricePerHour(String(existing.pricePerHour || ""));
+      setDailyRate(String(existing.dailyRate || ""));
+      setOperatorIncluded(existing.operatorIncluded !== false);
+      setFuelIncluded(Boolean(existing.fuelIncluded));
+      setTransportIncluded(Boolean(existing.transportIncluded));
+      setFuelAndTransportNote(existing.fuelAndTransportNote || "");
+      setDescription(existing.description || "");
+      setOwnerName(existing.ownerName || onboardingData?.businessName || user?.name || "");
+      setStateName(existing.state || onboardingData?.state || "Telangana");
+      setDistrict(existing.district || onboardingData?.district || "Warangal");
+      setMandal(existing.mandal || onboardingData?.mandal || "");
+      setVillage(existing.village || onboardingData?.village || "");
+      setContactPhone(existing.contactPhone || onboardingData?.mobile || user?.mobile || "");
+      setWhatsappPhone(existing.whatsappPhone || onboardingData?.whatsappPhone || "");
+      setIsAvailable(existing.isAvailable !== false && existing.status !== "inactive");
+      setImageUrl(existing.imageUrl || "/images/listings/tractor.svg");
+      setContactConsent(true);
+    } else {
+      setName("");
+      setCategory("Tractors");
+      setBrand("");
+      setModel("");
+      setHpCapacity("");
+      setCondition("Good");
+      setPricePerHour("");
+      setDailyRate("");
+      setOperatorIncluded(true);
+      setFuelIncluded(false);
+      setTransportIncluded(false);
+      setFuelAndTransportNote("");
+      setDescription("");
+      setOwnerName(onboardingData?.businessName || user?.name || "");
+      setStateName(onboardingData?.state || "Telangana");
+      setDistrict(onboardingData?.district || "Warangal");
+      setMandal(onboardingData?.mandal || "");
+      setVillage(onboardingData?.village || "");
+      setContactPhone(onboardingData?.mobile || user?.mobile || "");
+      setWhatsappPhone(onboardingData?.whatsappPhone || "");
+      setIsAvailable(true);
+      setImageUrl("/images/listings/tractor.svg");
+      setContactConsent(true);
+    }
+    setErrors({});
   };
 
-  // Open Form for Editing Existing Equipment
-  const handleOpenEditForm = (item: SellerEquipment) => {
-    setEditingItem(item);
-    setFormName(item.name);
-    setFormCategory(item.category);
-    setFormDescription(item.description || "");
-    setFormLocation(item.location);
-    setFormPricePerHour(item.pricePerHour);
-    setFormSecurityDeposit(item.securityDeposit);
-    setFormImageUrl(item.imageUrl || PRESET_IMAGES[0].url);
-    setFormHp(item.specifications?.hp || "");
-    setFormFuel(item.specifications?.fuel || "Diesel");
-    setFormModel(item.specifications?.model || "");
-    setFormCapacity(item.specifications?.capacity || "");
-    setFormStatus((item.status ?? (item.isAvailable ? "active" : "inactive")) as "active" | "inactive");
-    setFormErrors({});
-    setIsFormModalOpen(true);
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("action") === "add") {
+        setEditingEquipment(null);
+        resetForm(null);
+        setIsModalOpen(true);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
   };
 
-  // Save Form (Add or Edit)
-  const handleSaveForm = (e: React.FormEvent) => {
-    e.preventDefault();
-    const errors: Record<string, string> = {};
+  // Owner isolation
+  const ownEquipment = equipment.filter((e) => {
+    if (e.isSample) return false;
+    if (user?.id && e.ownerUserId) return e.ownerUserId === user.id;
+    return true;
+  });
 
-    if (!formName.trim()) errors.name = "Equipment name is required";
-    if (!formLocation.trim()) errors.location = "Location is required";
-    if (!formPricePerHour || Number(formPricePerHour) <= 0) errors.price = "Enter a valid rental rate";
-    if (formSecurityDeposit === "" || Number(formSecurityDeposit) < 0) errors.deposit = "Enter a valid deposit amount";
+  const filteredEquipment = ownEquipment.filter((e) => {
+    const q = searchQuery.toLowerCase().trim();
+    const matchesQuery =
+      !q ||
+      e.name.toLowerCase().includes(q) ||
+      e.category.toLowerCase().includes(q) ||
+      (e.brand || "").toLowerCase().includes(q) ||
+      formatListingLocation(e).toLowerCase().includes(q);
+    const activeState = e.isAvailable !== false && e.status !== "inactive";
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "active" && activeState) ||
+      (statusFilter === "inactive" && !activeState);
+    return matchesQuery && matchesStatus;
+  });
 
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setErrors((prev) => ({
+        ...prev,
+        image: t("seller.productsPage.imageLimitError") || "Photo must be under 2 MB",
+      }));
       return;
     }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setImageUrl(reader.result);
+        setErrors((prev) => ({ ...prev, image: "" }));
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
-    const specifications: Record<string, string> = {};
-    if (formHp.trim()) specifications.hp = formHp.trim();
-    if (formFuel.trim()) specifications.fuel = formFuel.trim();
-    if (formModel.trim()) specifications.model = formModel.trim();
-    if (formCapacity.trim()) specifications.capacity = formCapacity.trim();
+  const validateForm = (): boolean => {
+    const nextErrors: Record<string, string> = {};
+    if (!name.trim()) {
+      nextErrors.name = t("seller.equipmentPage.errName") || "Equipment name is required";
+    }
+    const hr = Number(pricePerHour);
+    const dr = Number(dailyRate);
+    if ((!pricePerHour || isNaN(hr) || hr <= 0) && (!dailyRate || isNaN(dr) || dr <= 0)) {
+      nextErrors.rate =
+        t("seller.equipmentPage.errRate") || "Enter a valid hourly or daily rental rate";
+    }
+    if (!ownerName.trim()) {
+      nextErrors.ownerName =
+        t("seller.equipmentPage.errOwner") || "Owner or provider name is required";
+    }
+    if (!district.trim() || !mandal.trim()) {
+      nextErrors.location =
+        t("seller.productsPage.errLocation") || "District and mandal are required";
+    }
+    const cleanMobile = normalizeIndianPhone(contactPhone);
+    if (contactConsent && !cleanMobile) {
+      nextErrors.contactPhone =
+        t("seller.productsPage.errPhone") || "Enter a valid 10-digit Indian mobile number";
+    } else if (contactPhone.trim() && !cleanMobile) {
+      nextErrors.contactPhone =
+        t("seller.productsPage.errPhone") || "Enter a valid 10-digit Indian mobile number";
+    }
+    if (whatsappPhone.trim() && !normalizeIndianPhone(whatsappPhone)) {
+      nextErrors.whatsappPhone =
+        t("seller.productsPage.errWhatsapp") || "Enter a valid 10-digit WhatsApp number";
+    }
 
-    if (editingItem) {
-      // Edit existing
-      updateEquipment(editingItem.id, {
-        name: formName.trim(),
-        category: formCategory,
-        description: formDescription.trim() || undefined,
-        location: formLocation.trim(),
-        pricePerHour: Number(formPricePerHour),
-        securityDeposit: Number(formSecurityDeposit),
-        imageUrl: formImageUrl,
-        status: formStatus,
-        isAvailable: formStatus === "active",
-        specifications,
-      });
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    const hr = Number(pricePerHour) || Math.round((Number(dailyRate) || 800) / 8);
+    const dr = Number(dailyRate) || hr * 8;
+    const cleanPhone = normalizeIndianPhone(contactPhone) || undefined;
+    const cleanWhatsapp = normalizeIndianPhone(whatsappPhone) || cleanPhone;
+    const locString = formatListingLocation({
+      village: village.trim() || undefined,
+      mandal: mandal.trim(),
+      district: district.trim(),
+      state: stateName,
+    });
+
+    const payload = {
+      name: name.trim(),
+      category,
+      brand: brand.trim() || undefined,
+      model: model.trim() || undefined,
+      condition,
+      ownerName: ownerName.trim(),
+      verified: false,
+      state: stateName,
+      district: district.trim(),
+      mandal: mandal.trim(),
+      village: village.trim() || undefined,
+      location: locString,
+      pricePerHour: hr,
+      dailyRate: dr,
+      securityDeposit: 0,
+      operatorIncluded,
+      fuelIncluded,
+      transportIncluded,
+      fuelAndTransportNote: fuelAndTransportNote.trim() || undefined,
+      contactPhone: contactConsent ? cleanPhone : undefined,
+      whatsappPhone: contactConsent ? cleanWhatsapp : undefined,
+      description:
+        description.trim() ||
+        `${name.trim()} available for agricultural field operations in ${locString}.`,
+      imageUrl:
+        imageUrl ||
+        EQUIPMENT_CATEGORIES.find((c) => c.value === category)?.presetImg ||
+        "/images/listings/tractor.svg",
+      specifications: {
+        hp: hpCapacity.trim() || undefined,
+        model: model.trim() || undefined,
+        fuel: fuelIncluded ? "Fuel included" : "Farmer/Renter arranges fuel",
+      },
+      isAvailable,
+      status: (isAvailable ? "active" : "inactive") as "active" | "inactive",
+      rating: 0,
+      reviewCount: 0,
+      reviews: [],
+      availabilityCalendar: [],
+      ownerUserId: editingEquipment?.ownerUserId || user?.id,
+      isSample: false,
+    };
+
+    if (editingEquipment) {
+      updateEquipment(editingEquipment.id, payload);
+      showToast(t("seller.equipmentPage.updatedToast") || "Equipment listing updated");
     } else {
-      // Add new
-      addEquipment({
-        name: formName.trim(),
-        category: formCategory,
-        ownerName: "Sri Lakshmi Venkateswara Agro Fleet",
-        verified: true,
-        location: formLocation.trim(),
-        pricePerHour: Number(formPricePerHour),
-        securityDeposit: Number(formSecurityDeposit),
-        rating: 5.0,
-        reviewCount: 0,
-        imageUrl: formImageUrl,
-        description: formDescription.trim() || undefined,
-        status: formStatus,
-        isAvailable: formStatus === "active",
-        specifications,
-        availabilityCalendar: [
-          {
-            date: new Date().toISOString().split("T")[0],
-            availableDurations: ["2 Hours", "4 Hours", "Half Day", "Full Day"],
-          },
-        ],
-        reviews: [],
-      });
+      addEquipment(payload);
+      showToast(t("seller.equipmentPage.addedToast") || "Equipment published for farmers");
     }
 
-    setIsFormModalOpen(false);
-    setEditingItem(null);
+    setIsModalOpen(false);
+    setEditingEquipment(null);
   };
 
-  // Helper for booking status styling
-  const getBookingStatusBadge = (status: EquipmentBookingStatus) => {
-    switch (status) {
-      case "Pending":
-        return {
-          label: t("seller.fleet.statusPending") || "Pending",
-          className: "bg-amber-50 text-amber-800 border-amber-200",
-          icon: <Clock size={12} className="text-amber-600" />,
-        };
-      case "Confirmed":
-        return {
-          label: t("seller.fleet.statusConfirmed") || "Confirmed",
-          className: "bg-blue-50 text-blue-800 border-blue-200",
-          icon: <CheckCircle2 size={12} className="text-blue-600" />,
-        };
-      case "Active":
-        return {
-          label: t("seller.fleet.statusActive") || "In Progress",
-          className: "bg-emerald-50 text-emerald-800 border-emerald-200",
-          icon: <Sparkles size={12} className="text-emerald-600" />,
-        };
-      case "Completed":
-        return {
-          label: t("seller.fleet.statusCompleted") || "Completed",
-          className: "bg-purple-50 text-purple-800 border-purple-200",
-          icon: <Check size={12} className="text-purple-600" />,
-        };
-      case "Cancelled":
-      default:
-        return {
-          label: t("seller.fleet.statusCancelled") || "Cancelled",
-          className: "bg-rose-50 text-rose-800 border-rose-200",
-          icon: <XCircle size={12} className="text-rose-600" />,
-        };
-    }
-  };
+  const availableDistricts = DISTRICTS_BY_STATE[stateName] || [];
+  const availableMandals = MANDALS_BY_DISTRICT[district] || [];
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-20">
-      {/* Page Title & Stats Banner */}
-      <div className="rounded-3xl bg-gradient-to-r from-[#174D25] to-[#24833A] p-5 text-white shadow-sm">
-        <div className="flex items-start justify-between gap-3">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 pb-32 md:pb-24">
+      {toastMessage && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-[#174D25] shadow-xs">
+          <CheckCircle2 size={16} className="shrink-0 text-[#24833A]" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-gray-200 bg-white p-4 sm:p-5 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#EAF7EE] text-[#24833A]">
+            <Tractor size={24} />
+          </div>
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-100 backdrop-blur-xs">
-              <Tractor size={13} /> Fleet Owner Command Hub
-            </span>
-            <h1 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-white">
-              {t("seller.fleet.title") || "Equipment Fleet Management"}
+            <h1 className="text-lg sm:text-xl font-extrabold text-gray-900">
+              {t("seller.equipmentPage.title") || "Equipment Rental"}
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
-              {t("seller.fleet.subtitle") ||
-                "Manage tractors, harvesters & drones rental listings and incoming farmer bookings"}
+            <p className="text-xs text-gray-500">
+              {t("seller.equipmentPage.subtitle") ||
+                "List tractors, harvesters, and implements so farmers can call you directly for hire."}
             </p>
           </div>
         </div>
 
-        {/* Quick Stats Ribbon */}
-        <div className="mt-4 grid grid-cols-4 gap-2 border-t border-white/15 pt-3 text-center text-white">
-          <div className="rounded-2xl bg-white/10 p-2">
-            <span className="text-[10px] text-emerald-200">{t("seller.fleet.totalFleet") || "Total Fleet"}</span>
-            <p className="text-base font-black">{equipmentList.length}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-2">
-            <span className="text-[10px] text-emerald-200">{t("seller.fleet.activeFleet") || "Active"}</span>
-            <p className="text-base font-black">{activeFleetCount}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-2">
-            <span className="text-[10px] text-amber-200">{t("seller.fleet.incomingBookings") || "Bookings"}</span>
-            <p className="text-base font-black">{activeBookingsCount}</p>
-          </div>
-          <div className="rounded-2xl bg-white/10 p-2">
-            <span className="text-[10px] text-emerald-200">Completed</span>
-            <p className="text-base font-black">{bookings.filter((b) => b.status === "Completed").length}</p>
-          </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditingEquipment(null);
+            resetForm(null);
+            setIsModalOpen(true);
+          }}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#24833A] px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#1e6e30] active:scale-95 transition cursor-pointer self-start sm:self-auto"
+        >
+          <Plus size={16} />
+          <span>{t("seller.equipmentPage.addBtn") || "Add Equipment Rental"}</span>
+        </button>
+      </div>
+
+      {/* Search & Filter */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={
+              t("seller.equipmentPage.searchPlaceholder") ||
+              "Search tractor, harvester, brand, or mandal..."
+            }
+            className="h-11 w-full rounded-2xl border border-gray-200 bg-white pl-10 pr-4 text-xs sm:text-sm text-gray-800 focus:border-[#24833A] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex items-center gap-1.5 rounded-2xl border border-gray-200 bg-white p-1">
+          {(["all", "active", "inactive"] as const).map((status) => (
+            <button
+              key={status}
+              type="button"
+              onClick={() => setStatusFilter(status)}
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold capitalize transition cursor-pointer ${
+                statusFilter === status
+                  ? "bg-[#24833A] text-white"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              {status === "all"
+                ? t("common.all") || "All"
+                : status === "active"
+                ? t("discovery.available") || "Available"
+                : t("discovery.unavailable") || "Unavailable"}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Main Tab Toggle: My Equipment Fleet vs Incoming Bookings */}
-      <div className="grid grid-cols-2 rounded-2xl bg-gray-100 p-1 text-xs font-bold shadow-inner">
-        <button
-          type="button"
-          onClick={() => setViewMode("fleet")}
-          className={`flex items-center justify-center gap-2 rounded-xl py-2.5 transition cursor-pointer ${
-            viewMode === "fleet" ? "bg-white text-[#174D25] shadow-xs" : "text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          <Tractor size={15} />
-          <span>{t("seller.fleet.tabFleet") || "My Equipment Fleet"}</span>
-          <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-[#174D25]">
-            {equipmentList.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setViewMode("bookings")}
-          className={`flex items-center justify-center gap-2 rounded-xl py-2.5 transition cursor-pointer ${
-            viewMode === "bookings" ? "bg-white text-[#174D25] shadow-xs" : "text-gray-500 hover:text-gray-700"
-          }`}
-        >
-          <CalendarIcon size={15} />
-          <span>{t("seller.fleet.tabBookings") || "Incoming Bookings"}</span>
-          {activeBookingsCount > 0 && (
-            <span className="rounded-full bg-amber-200 px-1.5 py-0.2 text-[10px] font-bold text-amber-900">
-              {activeBookingsCount}
-            </span>
-          )}
-        </button>
-      </div>
-
-      {/* ================= VIEW 1: MY EQUIPMENT FLEET ================= */}
-      {viewMode === "fleet" && (
-        <>
-          {/* Controls: Search & Add Equipment Button */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="relative flex-1">
-              <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search equipment by name or location..."
-                className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-4 text-xs sm:text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#24833A] focus:ring-2 focus:ring-[#24833A]/20 shadow-2xs transition"
-              />
-            </div>
-
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleOpenAddForm}
-              leftIcon={<Plus size={16} />}
-              className="shrink-0"
-            >
-              {t("seller.fleet.addEquipment") || "Add Equipment"}
-            </Button>
+      {/* Equipment List */}
+      {filteredEquipment.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-gray-300 bg-white p-8 sm:p-12 text-center shadow-2xs flex flex-col items-center gap-3">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EAF7EE] text-[#24833A]">
+            <Tractor size={28} />
           </div>
+          <h2 className="text-base font-bold text-gray-900">
+            {ownEquipment.length === 0
+              ? t("seller.equipmentPage.emptyTitle") || "No Equipment Listed Yet"
+              : t("seller.equipmentPage.noMatchTitle") || "No Matching Equipment"}
+          </h2>
+          <p className="max-w-md text-xs text-gray-500 leading-relaxed">
+            {t("seller.equipmentPage.emptyDesc") ||
+              "Add tractors, harvesters, rotavators, or sprayers with hourly or daily rates and your contact number."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingEquipment(null);
+              resetForm(null);
+              setIsModalOpen(true);
+            }}
+            className="mt-1 inline-flex items-center gap-1.5 rounded-xl bg-[#24833A] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#1e6e30] transition cursor-pointer"
+          >
+            <Plus size={15} />
+            <span>{t("seller.equipmentPage.addBtn") || "Add Equipment Rental"}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filteredEquipment.map((item) => {
+            const active = item.isAvailable !== false && item.status !== "inactive";
+            const imgResolved = resolveListingImage(
+              item.imageUrl,
+              "equipment",
+              item.category,
+              item.name
+            );
+            const imgSrc = imgResolved.src || "/images/listings/tractor.svg";
+            const phoneDisplay = formatIndianPhone(item.contactPhone);
 
-          {/* Category Filter Chips */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory("All")}
-              className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 cursor-pointer ${
-                selectedCategory === "All"
-                  ? "bg-[#24833A] text-white shadow-2xs"
-                  : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
-              }`}
-            >
-              All Categories ({equipmentList.length})
-            </button>
-            {EQUIPMENT_CATEGORIES.map((cat) => {
-              const isSelected = selectedCategory === cat;
-              const count = equipmentList.filter((e) => e.category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 cursor-pointer ${
-                    isSelected
-                      ? "bg-[#24833A] text-white shadow-2xs"
-                      : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
-                  }`}
-                >
-                  {cat} ({count})
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Equipment Cards Grid */}
-          <div className="flex flex-col gap-3">
-            {filteredEquipment.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-white p-8 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#24833A] mb-2">
-                  <Tractor size={24} />
-                </div>
-                <h3 className="text-sm font-bold text-gray-800">
-                  {t("seller.fleet.noFleetTitle") || "No Equipment Listed Yet"}
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 max-w-sm leading-relaxed">
-                  {t("seller.fleet.noFleetDesc") ||
-                    "Add tractors, harvesters, or drone sprayers to your fleet to start receiving rental bookings from local farmers."}
-                </p>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={handleOpenAddForm}
-                  leftIcon={<Plus size={14} />}
-                  className="mt-4"
-                >
-                  {t("seller.fleet.addEquipment") || "Add Equipment"}
-                </Button>
-              </div>
-            ) : (
-              filteredEquipment.map((item) => {
-                const isActive = (item.status ?? (item.isAvailable ? "active" : "inactive")) === "active";
-
-                return (
-                  <div
-                    key={item.id}
-                    className={`flex flex-col gap-3 rounded-2xl border p-4 sm:p-5 shadow-2xs transition ${
-                      isActive
-                        ? "border-gray-200 bg-white hover:border-[#24833A]/50 hover:shadow-xs"
-                        : "border-gray-200 bg-gray-50/60 opacity-90"
-                    }`}
-                  >
-                    <div className="flex flex-col sm:flex-row items-start gap-4">
-                      {/* Thumbnail Image */}
-                      <div className="relative h-28 w-full sm:h-24 sm:w-28 shrink-0 overflow-hidden rounded-xl bg-gray-100">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={item.imageUrl || PRESET_IMAGES[0].url}
-                          alt={item.name}
-                          className={`h-full w-full object-cover transition ${!isActive ? "grayscale" : ""}`}
-                        />
-                        <span className="absolute bottom-2 left-2 rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
-                          {item.category}
-                        </span>
-                      </div>
-
-                      {/* Equipment Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-[11px] font-mono font-bold text-gray-400">
-                              {item.id}
-                            </span>
-                            <h3 className="text-base font-bold text-gray-900 leading-tight mt-0.5">
-                              {item.name}
-                            </h3>
-                            <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-500 font-medium">
-                              <MapPin size={12} className="text-[#24833A] shrink-0" />
-                              <span className="truncate">{item.location}</span>
-                            </div>
-                          </div>
-
-                          {/* Active / Inactive Status Badge */}
-                          <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                              isActive
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : "bg-gray-100 text-gray-600 border-gray-200"
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-gray-400"}`}
-                            />
-                            {isActive
-                              ? t("seller.fleet.active") || "Active"
-                              : t("seller.fleet.inactive") || "Inactive"}
-                          </span>
-                        </div>
-
-                        {/* Rental Commercials */}
-                        <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-2xl bg-[#F4FBF5] p-2.5 text-xs">
-                          <div>
-                            <span className="text-[10px] text-gray-500 font-medium">Rental Rate</span>
-                            <p className="font-black text-[#24833A] text-sm">
-                              ₹{item.pricePerHour.toLocaleString("en-IN")} / {item.rateUnit || "Hour"}
-                            </p>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-gray-500 font-medium">Security Deposit</span>
-                            <p className="font-bold text-gray-900">
-                              ₹{item.securityDeposit.toLocaleString("en-IN")}
-                            </p>
-                          </div>
-                          {item.specifications?.hp && (
-                            <div>
-                              <span className="text-[10px] text-gray-500 font-medium">Power / Specs</span>
-                              <p className="font-semibold text-gray-700 truncate">
-                                {item.specifications.hp}
-                              </p>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Specifications Chips */}
-                    {item.specifications && Object.keys(item.specifications).length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {item.specifications.model && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
-                            <Gauge size={10} /> {item.specifications.model}
-                          </span>
-                        )}
-                        {item.specifications.fuel && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
-                            <Fuel size={10} /> {item.specifications.fuel}
-                          </span>
-                        )}
-                        {item.specifications.capacity && (
-                          <span className="inline-flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-700">
-                            <Layers size={10} /> {item.specifications.capacity}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Action Bar */}
-                    <div className="flex items-center justify-between border-t border-gray-100 pt-3 text-xs">
-                      <div className="text-[11px] text-gray-500">
-                        {isActive ? (
-                          <span className="text-emerald-700 font-semibold">● Visible in Farmer Marketplace</span>
-                        ) : (
-                          <span className="text-gray-400 italic">Hidden from Farmer Marketplace</span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {/* Activate / Deactivate Toggle */}
-                        <Button
-                          variant={isActive ? "outline" : "primary"}
-                          size="sm"
-                          onClick={() => toggleEquipmentStatus(item.id)}
-                          leftIcon={<Power size={13} />}
-                        >
-                          {isActive
-                            ? t("seller.fleet.deactivate") || "Deactivate"
-                            : t("seller.fleet.activate") || "Activate"}
-                        </Button>
-
-                        {/* Edit Button */}
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => handleOpenEditForm(item)}
-                          leftIcon={<Edit2 size={13} />}
-                        >
-                          {t("seller.fleet.editEquipment") || "Edit"}
-                        </Button>
-                      </div>
-                    </div>
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-2xs gap-3.5"
+              >
+                <div className="flex gap-3.5">
+                  <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-[#F4FBF5]">
+                    <SafeListingImage
+                      src={imgSrc}
+                      alt={item.name}
+                      fallbackIcon={<Tractor size={24} />}
+                      className="h-full w-full"
+                      imgClassName="h-full w-full object-cover"
+                    />
                   </div>
-                );
-              })
-            )}
-          </div>
-        </>
-      )}
 
-      {/* ================= VIEW 2: INCOMING BOOKINGS ================= */}
-      {viewMode === "bookings" && (
-        <>
-          {/* Booking Filter Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-            {(["all", "Pending", "Confirmed", "Active", "Completed", "Cancelled"] as const).map(
-              (st) => {
-                const isSelected = bookingFilter === st;
-                const count =
-                  st === "all"
-                    ? bookings.length
-                    : bookings.filter((b) => b.status === st).length;
-
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setBookingFilter(st)}
-                    className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95 cursor-pointer ${
-                      isSelected
-                        ? "bg-[#24833A] text-white shadow-2xs"
-                        : "bg-white border border-gray-200 text-gray-600 hover:border-gray-300"
-                    }`}
-                  >
-                    {st === "all" ? "All Bookings" : st} ({count})
-                  </button>
-                );
-              }
-            )}
-          </div>
-
-          {/* Bookings List */}
-          <div className="flex flex-col gap-3">
-            {filteredBookings.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-gray-200 bg-white p-8 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 mb-2">
-                  <CalendarIcon size={24} />
-                </div>
-                <h3 className="text-sm font-bold text-gray-800">
-                  {t("seller.fleet.noBookingsTitle") || "No Incoming Bookings"}
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 max-w-sm leading-relaxed">
-                  {t("seller.fleet.noBookingsDesc") ||
-                    "When farmers book your equipment, the rental requests will appear here for confirmation and dispatch."}
-                </p>
-              </div>
-            ) : (
-              filteredBookings.map((booking) => {
-                const badge = getBookingStatusBadge(booking.status);
-
-                return (
-                  <div
-                    key={booking.id}
-                    className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 shadow-2xs transition hover:border-[#24833A]/50 hover:shadow-xs"
-                  >
-                    {/* Header: ID, Equipment name & status */}
+                  <div className="min-w-0 flex-1 flex flex-col gap-1">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-[11px] font-mono font-bold text-gray-400">
-                          {booking.id}
-                        </span>
-                        <h3 className="text-base font-bold text-gray-900 leading-tight mt-0.5">
-                          {booking.equipmentName}
-                        </h3>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 font-medium">
-                          <span className="inline-flex items-center gap-1 text-[#174D25] font-bold">
-                            <User size={12} className="text-[#24833A]" />
-                            {booking.customerName || "Farmer Customer"}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin size={12} className="text-gray-400" />
-                            {booking.location}
-                          </span>
-                        </div>
-                      </div>
-
+                      <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-[#174D25]">
+                        {item.category}
+                      </span>
                       <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badge.className}`}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          active
+                            ? "bg-[#EAF7EE] text-[#174D25]"
+                            : "bg-gray-100 text-gray-600"
+                        }`}
                       >
-                        {badge.icon}
-                        {badge.label}
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            active ? "bg-[#24833A]" : "bg-gray-400"
+                          }`}
+                        />
+                        {active
+                          ? t("discovery.available") || "Available"
+                          : t("discovery.unavailable") || "Unavailable"}
                       </span>
                     </div>
 
-                    {/* Booking Schedule & Financials */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 rounded-xl bg-[#F4FBF5] p-3 text-xs">
-                      <div>
-                        <span className="text-[10px] text-gray-500 font-medium">Date & Time</span>
-                        <p className="font-bold text-gray-900">{booking.bookingDate}</p>
-                        <p className="text-[10px] text-gray-500">{booking.startTime}</p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-gray-500 font-medium">Duration</span>
-                        <p className="font-bold text-[#174D25]">{booking.duration}</p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-gray-500 font-medium">Rental Payout</span>
-                        <p className="font-black text-[#24833A] text-sm">
-                          ₹{booking.rentalAmount.toLocaleString("en-IN")}
-                        </p>
-                      </div>
-                      <div>
-                        <span className="text-[10px] text-gray-500 font-medium">Payment Status</span>
-                        <p className="font-semibold text-gray-800 flex items-center gap-1">
-                          <CreditCard size={12} className="text-[#24833A]" />
-                          {booking.paymentStatus} ({booking.paymentMethod})
-                        </p>
-                      </div>
-                    </div>
+                    <h2 className="text-sm font-bold text-gray-900 line-clamp-2">
+                      {item.name}
+                    </h2>
 
-                    {/* Customer Contact & Lifecycle Action Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs">
-                      {booking.contactPhone ? (
-                        <a
-                          href={`tel:${booking.contactPhone}`}
-                          className="inline-flex items-center gap-1.5 font-bold text-[#24833A] hover:underline"
-                        >
-                          <Phone size={13} />
-                          <span>{booking.contactPhone}</span>
-                        </a>
-                      ) : (
-                        <span className="text-gray-400">No phone provided</span>
+                    {(item.brand || item.model) && (
+                      <p className="text-[11px] font-medium text-gray-500">
+                        {[item.brand, item.model].filter(Boolean).join(" • ")}
+                      </p>
+                    )}
+
+                    <div className="flex flex-wrap items-baseline gap-2 mt-0.5">
+                      <span className="text-base font-extrabold text-[#174D25]">
+                        ₹{item.pricePerHour.toLocaleString("en-IN")} / hr
+                      </span>
+                      {item.dailyRate && (
+                        <span className="text-[11px] font-semibold text-gray-500">
+                          • ₹{item.dailyRate.toLocaleString("en-IN")} / day
+                        </span>
                       )}
-
-                      <div className="flex items-center gap-2">
-                        {/* Pending Lifecycle: Confirm or Cancel */}
-                        {booking.status === "Pending" && (
-                          <>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => updateBookingStatus(booking.id, "Cancelled")}
-                              className="text-rose-700 hover:bg-rose-50"
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => updateBookingStatus(booking.id, "Confirmed")}
-                              leftIcon={<CheckCircle2 size={13} />}
-                            >
-                              {t("seller.fleet.confirmBooking") || "Confirm Booking"}
-                            </Button>
-                          </>
-                        )}
-
-                        {/* Confirmed Lifecycle: Mark Active (Dispatch) or Cancel */}
-                        {booking.status === "Confirmed" && (
-                          <>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => updateBookingStatus(booking.id, "Cancelled")}
-                              className="text-rose-700 hover:bg-rose-50"
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => updateBookingStatus(booking.id, "Active")}
-                              leftIcon={<Tractor size={13} />}
-                            >
-                              {t("seller.fleet.markActive") || "Start Service / Dispatch"}
-                            </Button>
-                          </>
-                        )}
-
-                        {/* Active Lifecycle: Mark Completed */}
-                        {booking.status === "Active" && (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            onClick={() => updateBookingStatus(booking.id, "Completed")}
-                            leftIcon={<Check size={13} />}
-                          >
-                            {t("seller.fleet.markCompleted") || "Mark Completed"}
-                          </Button>
-                        )}
-
-                        {/* Completed or Cancelled */}
-                        {booking.status === "Completed" && (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1 rounded-xl border border-purple-200">
-                            <Check size={13} /> Service Completed
-                          </span>
-                        )}
-
-                        {booking.status === "Cancelled" && (
-                          <span className="text-xs text-gray-500 italic">Booking Cancelled</span>
-                        )}
-                      </div>
                     </div>
                   </div>
-                );
-              })
-            )}
-          </div>
-        </>
+                </div>
+
+                <div className="flex flex-col gap-1 border-t border-gray-100 pt-2.5 text-xs text-gray-600">
+                  <div className="flex items-center gap-1.5">
+                    <UserCheck size={13} className="text-[#24833A] shrink-0" />
+                    <span className="truncate font-medium">
+                      {item.operatorIncluded !== false
+                        ? t("seller.equipmentPage.operatorIncluded") || "Operator / Driver included"
+                        : t("seller.equipmentPage.operatorSelf") || "Without operator"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <MapPin size={13} className="text-gray-400 shrink-0" />
+                    <span className="truncate">{formatListingLocation(item)}</span>
+                  </div>
+                  {phoneDisplay && (
+                    <div className="flex items-center gap-1.5">
+                      <Phone size={13} className="text-gray-400 shrink-0" />
+                      <span>{phoneDisplay}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                  <Link
+                    href={`/dashboard/machinery/${item.id}`}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#24833A]/30 bg-[#F4FBF5] px-2.5 py-2 text-xs font-bold text-[#174D25] hover:bg-[#E4F0DD] transition"
+                  >
+                    <Eye size={13} />
+                    <span>{t("discovery.viewDetails") || "View Details"}</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingEquipment(item);
+                      resetForm(item);
+                      setIsModalOpen(true);
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+                  >
+                    <Edit3 size={13} />
+                    <span>{t("common.edit") || "Edit"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleEquipmentStatus(item.id);
+                      showToast(active ? "Marked unavailable" : "Marked available");
+                    }}
+                    className="inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-[11px] font-bold text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+                  >
+                    {active
+                      ? t("seller.markUnavailable") || "Mark Unavailable"
+                      : t("seller.markAvailable") || "Mark Available"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(item)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 px-2.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                  >
+                    <Trash2 size={13} />
+                    <span>{t("common.remove") || "Remove"}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      {/* ================= ADD / EDIT EQUIPMENT MODAL ================= */}
-      {isFormModalOpen && (
+      {/* Add / Edit Equipment Modal */}
+      {isModalOpen && (
         <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs overflow-y-auto"
+          onClick={() => setIsModalOpen(false)}
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4 backdrop-blur-xs animate-in fade-in duration-150"
+          aria-labelledby="seller-equipment-modal-title"
         >
-          <div className="relative w-full max-w-lg rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <button
-              type="button"
-              onClick={() => {
-                setIsFormModalOpen(false);
-                setEditingItem(null);
-              }}
-              className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition z-10 cursor-pointer"
-              aria-label="Close"
-            >
-              <X size={18} />
-            </button>
-
-            <div className="mb-4">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#24833A]">
-                {editingItem ? "Edit Fleet Listing" : "Add Equipment to Fleet"}
-              </span>
-              <h2 className="text-xl font-black text-[#174D25]">
-                {editingItem ? editingItem.name : "New Machinery Listing"}
-              </h2>
-              <p className="text-xs text-gray-500">
-                Provide specifications and rental rates for local farmers in your district.
-              </p>
-            </div>
-
-            <form onSubmit={handleSaveForm} className="flex flex-col gap-4">
-              {/* Equipment Name */}
-              <div>
-                <label className="text-xs font-bold text-gray-700">
-                  {t("seller.fleet.equipmentName") || "Equipment Name"} *
-                </label>
-                <input
-                  type="text"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Mahindra 575 DI Tractor (47 HP)"
-                  className="mt-1 h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-xs sm:text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
-                />
-                {formErrors.name && <p className="text-[10px] text-red-500 mt-0.5">{formErrors.name}</p>}
+          <div
+            className="w-full max-w-lg rounded-3xl border border-gray-200 bg-white p-5 sm:p-6 shadow-2xl my-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EAF7EE] text-[#24833A]">
+                  <Tractor size={20} />
+                </div>
+                <div>
+                  <h2 id="seller-equipment-modal-title" className="text-base font-bold text-gray-900">
+                    {editingEquipment
+                      ? t("seller.equipmentPage.editTitle") || "Edit Equipment Rental"
+                      : t("seller.equipmentPage.addTitle") || "Add Equipment Rental"}
+                  </h2>
+                  <p className="text-xs text-gray-500">
+                    {t("seller.equipmentPage.modalSubtitle") ||
+                      "Published equipment appears in Farmer Machinery directory for direct phone calls"}
+                  </p>
+                </div>
               </div>
 
-              {/* Category & Status */}
-              <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-gray-400 hover:bg-gray-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSave}
+              noValidate
+              className="mt-4 flex flex-col gap-3.5 max-h-[68vh] overflow-y-auto pr-1"
+            >
+              <div>
+                <label htmlFor="eq-name" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.equipmentPage.nameLabel") || "Equipment Name"} *
+                </label>
+                <input
+                  id="eq-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Mahindra 575 DI XP Plus Tractor (47 HP)"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                {errors.name && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-600">
+                    <AlertCircle size={12} />
+                    <span>{errors.name}</span>
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-gray-700">
-                    {t("seller.fleet.category") || "Category"} *
+                  <label htmlFor="eq-cat" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.productsPage.categoryLabel") || "Category"} *
                   </label>
                   <select
-                    value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as EquipmentCategory)}
-                    className="mt-1 h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-xs sm:text-sm font-medium text-gray-800 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
+                    id="eq-cat"
+                    value={category}
+                    onChange={(e) => {
+                      const nextCat = e.target.value as EquipmentCategory;
+                      setCategory(nextCat);
+                      if (imageUrl.startsWith("/images/listings/")) {
+                        const preset = EQUIPMENT_CATEGORIES.find((c) => c.value === nextCat);
+                        if (preset) setImageUrl(preset.presetImg);
+                      }
+                    }}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
                   >
                     {EQUIPMENT_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                      <option key={cat.value} value={cat.value}>
+                        {cat.label}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-gray-700">
-                    {t("seller.fleet.status") || "Fleet Status"}
+                  <label htmlFor="eq-cond" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.equipmentPage.conditionLabel") || "Condition"}
                   </label>
                   <select
-                    value={formStatus}
-                    onChange={(e) => setFormStatus(e.target.value as "active" | "inactive")}
-                    className="mt-1 h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-xs sm:text-sm font-medium text-gray-800 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
+                    id="eq-cond"
+                    value={condition}
+                    onChange={(e) => setCondition(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
                   >
-                    <option value="active">Active (Available for Rent)</option>
-                    <option value="inactive">Inactive (Maintenance / Busy)</option>
+                    {CONDITION_OPTIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
 
-              {/* Location */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="eq-brand" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.productsPage.brandLabel") || "Brand"}
+                  </label>
+                  <input
+                    id="eq-brand"
+                    type="text"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    placeholder="e.g. Mahindra"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="eq-model" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.equipmentPage.modelLabel") || "Model / Year"}
+                  </label>
+                  <input
+                    id="eq-model"
+                    type="text"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="e.g. 575 DI (2024)"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="eq-hp" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.equipmentPage.hpLabel") || "HP / Capacity"}
+                  </label>
+                  <input
+                    id="eq-hp"
+                    type="text"
+                    value={hpCapacity}
+                    onChange={(e) => setHpCapacity(e.target.value)}
+                    placeholder="e.g. 47 HP"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Photo Upload + Category Presets */}
               <div>
-                <label className="text-xs font-bold text-gray-700">
-                  {t("seller.fleet.location") || "Base Location / Mandi"} *
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  {t("seller.equipmentPage.photoLabel") || "Equipment Photograph"}
                 </label>
-                <input
-                  type="text"
-                  value={formLocation}
-                  onChange={(e) => setFormLocation(e.target.value)}
-                  placeholder="e.g. Warangal Bypass Road, Warangal"
-                  className="mt-1 h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-xs sm:text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
-                />
-                {formErrors.location && (
-                  <p className="text-[10px] text-red-500 mt-0.5">{formErrors.location}</p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-[#F4FBF5]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={imageUrl} alt="Equipment preview" className="h-full w-full object-cover" />
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-[#24833A]/50 bg-[#F4FBF5] px-3 py-2 text-xs font-bold text-[#174D25] hover:bg-[#E4F0DD] cursor-pointer">
+                    <ImagePlus size={14} />
+                    <span>{t("seller.uploadPhoto") || "Upload Photo"}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {errors.image && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600">{errors.image}</p>
                 )}
               </div>
 
-              {/* Pricing: Rate Per Hour & Security Deposit */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-gray-700">
-                    {t("seller.fleet.rentalRate") || "Rental Rate (₹/Hour)"} *
+                  <label htmlFor="eq-hr" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.equipmentPage.hourlyRateLabel") || "Hourly Price (₹ / hr)"}
                   </label>
                   <input
-                    type="number"
-                    min={1}
-                    value={formPricePerHour}
-                    onChange={(e) =>
-                      setFormPricePerHour(e.target.value === "" ? "" : Number(e.target.value))
-                    }
-                    placeholder="e.g. 650"
-                    className="mt-1 h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-xs sm:text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
-                  />
-                  {formErrors.price && (
-                    <p className="text-[10px] text-red-500 mt-0.5">{formErrors.price}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="text-xs font-bold text-gray-700">
-                    {t("seller.fleet.depositAmount") || "Security Deposit (₹)"} *
-                  </label>
-                  <input
+                    id="eq-hr"
                     type="number"
                     min={0}
-                    value={formSecurityDeposit}
-                    onChange={(e) =>
-                      setFormSecurityDeposit(e.target.value === "" ? "" : Number(e.target.value))
-                    }
-                    placeholder="e.g. 2000"
-                    className="mt-1 h-11 w-full rounded-xl border border-gray-200 bg-white px-3.5 text-xs sm:text-sm font-medium text-gray-800 placeholder:text-gray-400 focus:border-[#24833A] focus:outline-none focus:ring-2 focus:ring-[#24833A]/20 transition"
+                    value={pricePerHour}
+                    onChange={(e) => setPricePerHour(e.target.value)}
+                    placeholder="e.g. 650"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
                   />
-                  {formErrors.deposit && (
-                    <p className="text-[10px] text-red-500 mt-0.5">{formErrors.deposit}</p>
-                  )}
+                </div>
+                <div>
+                  <label htmlFor="eq-day" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.equipmentPage.dailyRateLabel") || "Daily Price (₹ / day)"}
+                  </label>
+                  <input
+                    id="eq-day"
+                    type="number"
+                    min={0}
+                    value={dailyRate}
+                    onChange={(e) => setDailyRate(e.target.value)}
+                    placeholder="e.g. 4800"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
                 </div>
               </div>
+              {errors.rate && (
+                <p className="text-[11px] font-semibold text-rose-600">{errors.rate}</p>
+              )}
 
-              {/* Specifications: HP, Fuel, Model, Capacity */}
-              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3.5">
-                <span className="text-[11px] font-bold uppercase text-gray-500 tracking-wider">
-                  Technical Specifications
-                </span>
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-600">Engine / Power</label>
-                    <input
-                      type="text"
-                      value={formHp}
-                      onChange={(e) => setFormHp(e.target.value)}
-                      placeholder="e.g. 47 HP"
-                      className="mt-0.5 w-full rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-600">Fuel / Power Type</label>
-                    <input
-                      type="text"
-                      value={formFuel}
-                      onChange={(e) => setFormFuel(e.target.value)}
-                      placeholder="e.g. Diesel / Battery"
-                      className="mt-0.5 w-full rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-600">Model / Make</label>
-                    <input
-                      type="text"
-                      value={formModel}
-                      onChange={(e) => setFormModel(e.target.value)}
-                      placeholder="e.g. 2025 XP Plus"
-                      className="mt-0.5 w-full rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-800"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] font-semibold text-gray-600">Capacity / Attachment</label>
-                    <input
-                      type="text"
-                      value={formCapacity}
-                      onChange={(e) => setFormCapacity(e.target.value)}
-                      placeholder="e.g. 1500 kg lift / 40L"
-                      className="mt-0.5 w-full rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs text-gray-800"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Photo Preset Selector */}
-              <div>
-                <label className="text-xs font-bold text-gray-700">Equipment Photo Preset</label>
-                <div className="mt-1.5 grid grid-cols-4 gap-2">
-                  {PRESET_IMAGES.map((preset) => {
-                    const isSelected = formImageUrl === preset.url;
-                    return (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => {
-                          setFormImageUrl(preset.url);
-                          setFormCategory(preset.category);
-                        }}
-                        className={`relative h-16 rounded-xl overflow-hidden border-2 transition cursor-pointer ${
-                          isSelected ? "border-[#24833A] scale-98 shadow-xs" : "border-gray-200 hover:border-gray-300"
-                        }`}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={preset.url}
-                          alt={preset.label}
-                          className="h-full w-full object-cover"
-                        />
-                        {isSelected && (
-                          <div className="absolute inset-0 bg-[#24833A]/30 flex items-center justify-center">
-                            <CheckCircle2 size={16} className="text-white" />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <label className="text-xs font-bold text-gray-700">
-                  {t("seller.fleet.description") || "Description & Terms"}
+              {/* Operator, Fuel, Transport */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs font-semibold text-gray-700">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={operatorIncluded}
+                    onChange={(e) => setOperatorIncluded(e.target.checked)}
+                    className="h-4 w-4 accent-[#24833A]"
+                  />
+                  <span>Operator Included</span>
                 </label>
-                <textarea
-                  rows={2}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="e.g. Well-maintained tractor with trained driver. Available for immediate farm ploughing."
-                  className="mt-1 w-full rounded-2xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs font-medium text-gray-800 placeholder-gray-400 focus:border-[#24833A] focus:outline-none"
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fuelIncluded}
+                    onChange={(e) => setFuelIncluded(e.target.checked)}
+                    className="h-4 w-4 accent-[#24833A]"
+                  />
+                  <span>Fuel Included</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={transportIncluded}
+                    onChange={(e) => setTransportIncluded(e.target.checked)}
+                    className="h-4 w-4 accent-[#24833A]"
+                  />
+                  <span>Transport Included</span>
+                </label>
+              </div>
+
+              <div>
+                <label htmlFor="eq-fuel-note" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.equipmentPage.fuelNoteLabel") || "Fuel & Transport Arrangement"}
+                </label>
+                <input
+                  id="eq-fuel-note"
+                  type="text"
+                  value={fuelAndTransportNote}
+                  onChange={(e) => setFuelAndTransportNote(e.target.value)}
+                  placeholder="e.g. Diesel arranged by farmer, tractor reaches within 15 km"
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
                 />
               </div>
 
-              {/* Form Action Buttons */}
-              <div className="mt-2 flex items-center gap-3">
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => {
-                    setIsFormModalOpen(false);
-                    setEditingItem(null);
-                  }}
-                  className="flex-1"
+              <div>
+                <label htmlFor="eq-owner" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.equipmentPage.ownerLabel") || "Owner / Provider Name"} *
+                </label>
+                <input
+                  id="eq-owner"
+                  type="text"
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                />
+                {errors.ownerName && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                    {errors.ownerName}
+                  </p>
+                )}
+              </div>
+
+              {/* Location */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="eq-state" className="block text-xs font-bold text-gray-700 mb-1">
+                    State *
+                  </label>
+                  <select
+                    id="eq-state"
+                    value={stateName}
+                    onChange={(e) => {
+                      const nextState = e.target.value;
+                      setStateName(nextState);
+                      const dists = DISTRICTS_BY_STATE[nextState] || [];
+                      if (dists.length > 0) setDistrict(dists[0]);
+                    }}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  >
+                    {SUPPORTED_STATES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="eq-district" className="block text-xs font-bold text-gray-700 mb-1">
+                    District *
+                  </label>
+                  <input
+                    id="eq-district"
+                    list="eq-district-options"
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                  <datalist id="eq-district-options">
+                    {availableDistricts.map((d) => (
+                      <option key={d} value={d} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label htmlFor="eq-mandal" className="block text-xs font-bold text-gray-700 mb-1">
+                    Mandal *
+                  </label>
+                  <input
+                    id="eq-mandal"
+                    list="eq-mandal-options"
+                    value={mandal}
+                    onChange={(e) => setMandal(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                  <datalist id="eq-mandal-options">
+                    {availableMandals.map((m) => (
+                      <option key={m} value={m} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div>
+                  <label htmlFor="eq-village" className="block text-xs font-bold text-gray-700 mb-1">
+                    Village / Town
+                  </label>
+                  <input
+                    id="eq-village"
+                    type="text"
+                    value={village}
+                    onChange={(e) => setVillage(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                </div>
+              </div>
+              {errors.location && (
+                <p className="text-[11px] font-semibold text-rose-600">{errors.location}</p>
+              )}
+
+              {/* Contacts */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="eq-mobile" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.productsPage.mobileLabel") || "Contact Mobile Number"} *
+                  </label>
+                  <input
+                    id="eq-mobile"
+                    type="tel"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="10-digit Indian mobile"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                  {errors.contactPhone && (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                      {errors.contactPhone}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="eq-wa" className="block text-xs font-bold text-gray-700 mb-1">
+                    {t("seller.productsPage.whatsappLabel") || "WhatsApp Number (optional)"}
+                  </label>
+                  <input
+                    id="eq-wa"
+                    type="tel"
+                    value={whatsappPhone}
+                    onChange={(e) => setWhatsappPhone(e.target.value)}
+                    placeholder="Leave blank if same as mobile"
+                    className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none"
+                  />
+                  {errors.whatsappPhone && (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-600">
+                      {errors.whatsappPhone}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="eq-desc" className="block text-xs font-bold text-gray-700 mb-1">
+                  {t("seller.equipmentPage.descLabel") || "Suitable Farm Work & Notes"}
+                </label>
+                <textarea
+                  id="eq-desc"
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Share suitable crops, implements available, or operating radius..."
+                  className="w-full rounded-xl border border-gray-200 bg-gray-50 p-2.5 text-xs text-gray-800 focus:bg-white focus:border-[#24833A] focus:outline-none resize-none"
+                />
+              </div>
+
+              {/* Availability */}
+              <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5">
+                <span className="text-xs font-bold text-gray-800">
+                  {t("seller.productsPage.availabilityLabel") || "Availability Status"}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAvailable(true)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      isAvailable ? "bg-[#24833A] text-white" : "bg-white text-gray-600 border border-gray-200"
+                    }`}
+                  >
+                    {t("discovery.available") || "Available"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsAvailable(false)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                      !isAvailable ? "bg-gray-700 text-white" : "bg-white text-gray-600 border border-gray-200"
+                    }`}
+                  >
+                    {t("discovery.unavailable") || "Unavailable"}
+                  </button>
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 rounded-xl border border-[#24833A]/20 bg-[#F4FBF5] p-3 text-xs text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={contactConsent}
+                  onChange={(e) => setContactConsent(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[#24833A]"
+                />
+                <span>
+                  {t("seller.contactConsentLabel") ||
+                    "Show my contact number to farmers on RaituSevak360 for direct calls and WhatsApp inquiries."}
+                </span>
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="rounded-xl border border-gray-200 px-4 py-2.5 text-xs font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
                 >
-                  Cancel
-                </Button>
-                <Button
+                  {t("common.cancel") || "Cancel"}
+                </button>
+                <button
                   type="submit"
-                  variant="primary"
-                  size="md"
-                  className="flex-2"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#24833A] px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#1e6e30] transition cursor-pointer"
                 >
-                  {editingItem ? "Save Changes" : "Publish to Fleet"}
-                </Button>
+                  <CheckCircle2 size={15} />
+                  <span>
+                    {editingEquipment
+                      ? t("seller.equipmentPage.saveBtn") || "Update Equipment"
+                      : t("seller.equipmentPage.publishBtn") || "Publish Equipment"}
+                  </span>
+                </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setDeleteTarget(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="w-full max-w-sm rounded-3xl border border-gray-200 bg-white p-5 shadow-2xl flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h2 className="text-base font-bold text-gray-900">
+                {t("seller.confirmRemoveTitle") || "Remove Listing?"}
+              </h2>
+              <p className="mt-1 text-xs text-gray-600 leading-relaxed">
+                Are you sure you want to remove{" "}
+                <span className="font-bold text-gray-900">{deleteTarget.name}</span>?
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-gray-200 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 cursor-pointer"
+              >
+                {t("common.cancel") || "Cancel"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteEquipment(deleteTarget.id);
+                  setDeleteTarget(null);
+                  showToast(t("seller.equipmentPage.removedToast") || "Equipment removed");
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                {t("common.remove") || "Remove"}
+              </button>
+            </div>
           </div>
         </div>
       )}

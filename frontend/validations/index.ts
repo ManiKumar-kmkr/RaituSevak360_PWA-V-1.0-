@@ -6,7 +6,12 @@ export const loginSchema = z.object({
   mobile: z
     .string()
     .trim()
-    .regex(mobileRegex, { message: 'Enter a valid 10-digit Indian mobile number' }),
+    .refine(
+      (val) =>
+        mobileRegex.test(val) ||
+        (process.env.NODE_ENV === 'development' && val === '5555555555'),
+      { message: 'Enter a valid 10-digit Indian mobile number' }
+    ),
   password: z
     .string()
     .min(1, { message: 'Password is required' }),

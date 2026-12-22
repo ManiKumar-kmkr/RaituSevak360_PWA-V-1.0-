@@ -5,13 +5,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Sprout } from "lucide-react";
 import { loginSchema, LoginFormValues } from "@/validations";
 import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
 import authService from "@/services/auth";
 import AuthPageLayout from "@/components/auth/AuthPageLayout";
-import AuthHeader from "@/components/auth/AuthHeader";
+import AuthTabs from "@/components/auth/AuthTabs";
 import MobileNumberInput from "@/components/auth/MobileNumberInput";
 import PasswordInput from "@/components/auth/PasswordInput";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
@@ -99,116 +98,107 @@ function LoginContent() {
   };
 
   return (
-    <AuthPageLayout>
-      <div className="flex flex-1 flex-col justify-between">
-        <div>
-          <AuthHeader
-            title=""
-            showBack={true}
-            backHref="/welcome"
-            showBrand={true}
-            brandText={t("common.appName")}
-          />
+    <AuthPageLayout
+      topBackHref="/welcome"
+      topBackLabel={t("auth.backToHome")}
+    >
+      <AuthTabs activeTab="signin" />
 
-          <div className="rounded-3xl border border-[#DCE7D6] bg-white p-5 shadow-sm sm:p-6">
-            <div className="mb-5 flex flex-col items-center text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E4F0DD] text-[#24833A] shadow-xs">
-                <Sprout size={26} strokeWidth={2.2} />
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#174D25]">
-                {t("login.welcomeTitle")}
-              </h1>
-              <p className="mt-1 text-xs font-medium text-gray-500 sm:text-sm">
-                {t("login.welcomeSubtitle")}
-              </p>
-            </div>
-
-            <ErrorMessage
-              message={apiError}
-              onDismiss={() => setApiError(null)}
-            />
-
-            {/* Direct Mobile Number + Password Sign-In Form */}
-            <form
-              onSubmit={handleSubmit(onSubmit)}
-              className="flex flex-col gap-4"
-              noValidate
-            >
-              <MobileNumberInput
-                id="mobile"
-                label={t("login.mobileLabel")}
-                placeholder={t("login.mobilePlaceholder")}
-                value={mobileValue}
-                onChange={(val) => {
-                  setValue("mobile", val, { shouldValidate: true });
-                }}
-                error={
-                  errors.mobile ? t("login.errors.mobileRequired") : undefined
-                }
-              />
-
-              <PasswordInput
-                id="password"
-                label={t("login.passwordLabel")}
-                placeholder={t("login.passwordPlaceholder")}
-                autoComplete="current-password"
-                value={passwordValue}
-                {...register("password")}
-                error={
-                  errors.password
-                    ? t("login.errors.passwordRequired")
-                    : undefined
-                }
-              />
-
-              <div className="flex justify-end">
-                <Link
-                  href="/forgot-password"
-                  className="text-xs font-semibold text-[#24833A] hover:underline"
-                >
-                  {t("login.forgotPassword")}
-                </Link>
-              </div>
-
-              <PrimaryButton
-                type="submit"
-                isLoading={isLoading}
-                loadingText={t("login.signingIn")}
-              >
-                {t("login.signInButton")}
-              </PrimaryButton>
-            </form>
-
-            {/* OR Divider */}
-            <div className="relative my-5 flex items-center justify-center">
-              <div className="w-full border-t border-gray-200" />
-              <span className="bg-white px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                {t("login.orDivider")}
-              </span>
-              <div className="w-full border-t border-gray-200" />
-            </div>
-
-            {/* Continue with Google (Real OAuth 2.0) */}
-            <GoogleSignInButton
-              label={t("login.continueWithGoogle")}
-              onError={(msg) => setApiError(msg)}
-            />
-          </div>
-        </div>
-
-        {/* Bottom Registration Link */}
-        <div className="mt-8 border-t border-[#DCE7D6] pt-5 text-center">
-          <p className="text-xs font-medium text-gray-600 sm:text-sm">
-            {t("login.noAccount")}{" "}
-            <Link
-              href="/register"
-              className="font-bold text-[#24833A] hover:underline"
-            >
-              {t("login.createAccountLink")}
-            </Link>
+      <section role="tabpanel" aria-labelledby="login-heading">
+        <div className="mb-5 text-center">
+          <h1
+            id="login-heading"
+            className="text-[1.5rem] font-extrabold tracking-[-0.02em] text-[#14532D]"
+          >
+            {t("login.welcomeTitle")}
+          </h1>
+          <p className="mt-1.5 text-sm font-medium text-[#3E5647]">
+            {t("login.welcomeSubtitle")}
           </p>
         </div>
-      </div>
+
+        <ErrorMessage
+          message={apiError}
+          onDismiss={() => setApiError(null)}
+        />
+
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="flex flex-col gap-4"
+          noValidate
+        >
+          <MobileNumberInput
+            id="mobile"
+            label={t("login.mobileLabel")}
+            placeholder={t("login.mobilePlaceholder")}
+            value={mobileValue}
+            onChange={(val) => {
+              setValue("mobile", val, { shouldValidate: true });
+            }}
+            error={
+              errors.mobile ? t("login.errors.mobileRequired") : undefined
+            }
+          />
+
+          <PasswordInput
+            id="password"
+            label={t("login.passwordLabel")}
+            labelRight={
+              <Link
+                href="/forgot-password"
+                className="text-[13px] font-bold text-[#16A34A] transition hover:text-[#14532D] hover:underline"
+              >
+                {t("login.forgotPassword")}
+              </Link>
+            }
+            placeholder={t("login.passwordPlaceholder")}
+            autoComplete="current-password"
+            value={passwordValue}
+            {...register("password")}
+            error={
+              errors.password
+                ? t("login.errors.passwordRequired")
+                : undefined
+            }
+          />
+
+          <PrimaryButton
+            type="submit"
+            className="mt-1"
+            isLoading={isLoading}
+            loadingText={t("login.signingIn")}
+          >
+            {t("login.signInButton")}
+          </PrimaryButton>
+        </form>
+
+        {/* OR Divider */}
+        <div
+          className="my-5 flex items-center gap-3 text-xs font-bold uppercase tracking-[0.06em] text-[#5C7365]"
+          role="separator"
+        >
+          <span className="h-px flex-1 bg-[#DCE8DA]" />
+          <span>{t("login.orDivider")}</span>
+          <span className="h-px flex-1 bg-[#DCE8DA]" />
+        </div>
+
+        {/* Continue with Google (Real OAuth 2.0) */}
+        <GoogleSignInButton
+          label={t("login.continueWithGoogle")}
+          onError={(msg) => setApiError(msg)}
+        />
+
+        {/* Bottom Switch Row */}
+        <div className="mt-6 border-t border-[#DCE8DA] pt-4 text-center text-sm text-[#3E5647]">
+          <span>{t("login.noAccount")} </span>
+          <Link
+            href="/register"
+            className="font-bold text-[#14532D] transition hover:text-[#16A34A] hover:underline"
+          >
+            {t("login.createAccountLink")}
+          </Link>
+        </div>
+      </section>
     </AuthPageLayout>
   );
 }
@@ -217,8 +207,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#F4F8EE]">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#24833A] border-t-transparent" />
+        <div className="flex min-h-screen items-center justify-center bg-[#14532D]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-white border-t-transparent" />
         </div>
       }
     >

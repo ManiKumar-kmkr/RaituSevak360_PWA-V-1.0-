@@ -1,65 +1,73 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   UsersRound,
-  HardHat,
-  Calendar,
-  Clock,
-  MapPin,
-  ArrowLeft,
   Search,
   X,
   CheckCircle2,
-  CalendarCheck,
   RotateCcw,
-  Sparkles,
-  Plus,
-  Briefcase,
+  Info,
 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
-import { LabourWorker, LabourBooking, LabourWorkType } from "@/types/labour";
+import { LabourWorker, LabourWorkType } from "@/types/labour";
 import { labourService } from "@/services/labour";
 import { useCartStore } from "@/store/cart-store";
+import { useAuthStore } from "@/store/auth-store";
 import LabourCard from "@/components/labour/LabourCard";
-import WorkerProfileModal from "@/components/labour/WorkerProfileModal";
-import LabourBookingModal from "@/components/labour/LabourBookingModal";
-import LabourBookingSuccessModal from "@/components/labour/LabourBookingSuccessModal";
-import LabourBookingsView from "@/components/labour/LabourBookingsView";
 import LabourProviderView from "@/components/labour/LabourProviderView";
-import RegisterLabourModal from "@/components/labour/RegisterLabourModal";
-import BackButton from "@/components/ui/BackButton";
+import LocationFilterBar from "@/components/discovery/LocationFilterBar";
+import { LocationFilterCriteria, GeoCoordinates } from "@/lib/locations";
+import { useDirectoryPersistence } from "@/hooks/useDirectoryPersistence";
 
 function LabourContent() {
   const { t } = useTranslation();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const initialTab =
-    tabParam === "bookings" ? "bookings" : tabParam === "provider" ? "provider" : "discover";
+  const initialTab = tabParam === "provider" ? "provider" : "discover";
 
-  const [activeTab, setActiveTab] = useState<"discover" | "bookings" | "provider">(initialTab);
+  const currentUser = useAuthStore((state) => state.user);
+  const storedWorkerProfile = useCartStore((state) => state.myWorkerProfile);
+
+  // Only surface the locally saved provider profile if owned by current user (or no ownerUserId)
+  const myWorkerProfile =
+    storedWorkerProfile &&
+    (!storedWorkerProfile.ownerUserId ||
+      !currentUser?.id ||
+      storedWorkerProfile.ownerUserId === currentUser.id)
+      ? storedWorkerProfile
+      : null;
+
+  const [activeTab, setActiveTab] = useState<"discover" | "provider">(initialTab);
   const [workers, setWorkers] = useState<LabourWorker[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedWorkType, setSelectedWorkType] = useState<LabourWorkType>("all");
   const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
+  const [locationFilter, setLocationFilter] = useState<LocationFilterCriteria>({
+    state: "all",
+    district: "all",
+    mandal: "all",
+    village: "",
+  });
+  const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null);
+  const [gpsStatus, setGpsStatus] = useState<
+    "idle" | "loading" | "granted" | "denied" | "unsupported"
+  >("idle");
 
-  // Modals state
-  const [selectedWorkerForProfile, setSelectedWorkerForProfile] =
-    useState<LabourWorker | null>(null);
-  const [selectedWorkerForBooking, setSelectedWorkerForBooking] =
-    useState<LabourWorker | null>(null);
-  const [latestBooking, setLatestBooking] = useState<LabourBooking | null>(null);
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
-  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  useDirectoryPersistence(
+    "/dashboard/labour",
+    { searchQuery, selectedWorkType, availabilityFilter, locationFilter },
+    (saved) => {
+      if (typeof saved.searchQuery === "string") setSearchQuery(saved.searchQuery);
+      if (saved.selectedWorkType) setSelectedWorkType(saved.selectedWorkType);
+      if (saved.availabilityFilter) setAvailabilityFilter(saved.availabilityFilter);
+      if (saved.locationFilter) setLocationFilter(saved.locationFilter);
+    },
+    !isLoading
+  );
 
-  // Zustand persistent store: bookings and provider profile
-  const labourBookings = useCartStore((state) => state.labourBookings || []);
-  const myWorkerProfile = useCartStore((state) => state.myWorkerProfile);
-
-  // Fetch workers from service layer, seamlessly combining active provider profile
   useEffect(() => {
     let isMounted = true;
     setIsLoading(true);
@@ -69,6 +77,8 @@ function LabourContent() {
         workType: selectedWorkType,
         search: searchQuery,
         availability: availabilityFilter,
+        location: locationFilter,
+        userCoords,
         userProfile: myWorkerProfile,
       })
       .then((data) => {
@@ -84,36 +94,51 @@ function LabourContent() {
     return () => {
       isMounted = false;
     };
-  }, [selectedWorkType, searchQuery, availabilityFilter, myWorkerProfile]);
+  }, [
+    selectedWorkType,
+    searchQuery,
+    availabilityFilter,
+    locationFilter,
+    userCoords,
+    myWorkerProfile,
+  ]);
 
-  const handleOpenBooking = (worker: LabourWorker) => {
-    setSelectedWorkerForProfile(null);
-    setSelectedWorkerForBooking(worker);
-  };
-
-  const handleBookingSuccess = (booking: LabourBooking) => {
-    setSelectedWorkerForBooking(null);
-    setLatestBooking(booking);
-    setIsSuccessModalOpen(true);
+  const handleRequestGps = () => {
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      setGpsStatus("unsupported");
+      return;
+    }
+    setGpsStatus("loading");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGpsStatus("granted");
+      },
+      () => {
+        setGpsStatus("denied");
+      },
+      { timeout: 6000, maximumAge: 300000 }
+    );
   };
 
   const clearFilters = () => {
     setSearchQuery("");
     setSelectedWorkType("all");
     setAvailabilityFilter("all");
+    setLocationFilter({ state: "all", district: "all", mandal: "all", village: "" });
   };
 
   const WORK_TYPE_TABS: { id: LabourWorkType; label: string }[] = [
-    { id: "all", label: "All Crews" },
-    { id: "harvesting", label: "🌾 Harvesting" },
-    { id: "sowing", label: "🌱 Sowing" },
-    { id: "weeding", label: "🌿 Weeding" },
-    { id: "spraying", label: "💨 Spraying" },
-    { id: "general", label: "🚜 General" },
+    { id: "all", label: t("labour.skillsFilterAll") || "All Skills" },
+    { id: "harvesting", label: t("labour.skillsHarvesting") || "Harvesting" },
+    { id: "sowing", label: t("labour.skillsSowing") || "Sowing" },
+    { id: "weeding", label: t("labour.skillsWeeding") || "Weeding" },
+    { id: "spraying", label: t("labour.skillsSpraying") || "Spraying" },
+    { id: "general", label: t("labour.skillsGeneral") || "General" },
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-20">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-24">
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex items-center gap-3.5">
@@ -121,170 +146,50 @@ function LabourContent() {
             <UsersRound size={26} strokeWidth={2.4} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
-                {t("nav.labour") || "Farm Labour"} Ecosystem
-              </h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-[#174D25] border border-emerald-200/80">
-                Two-Sided Hub
-              </span>
-            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
+              {t("labour.title") || "Farm Labour"}
+            </h1>
             <p className="text-xs text-gray-500 font-medium">
-              Find and hire verified agricultural teams • Or register to offer your farm labour services
+              {t("labour.subtitle") ||
+                "Find agricultural workers and crews near your mandal or register your work availability"}
             </p>
           </div>
         </div>
 
-        {/* View Switch: Find Workers / My Bookings / Offer Labour */}
-        <div className="flex items-center rounded-2xl bg-gray-100 p-1 self-start sm:self-auto border border-gray-200/60 overflow-x-auto max-w-full">
+        {/* Clean Single Toggle: Find Workers / Register as Labour */}
+        <div className="flex items-center rounded-2xl bg-gray-100 p-1 self-start sm:self-auto border border-gray-200/60">
           <button
             type="button"
             onClick={() => setActiveTab("discover")}
-            className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition flex-shrink-0 cursor-pointer ${
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
               activeTab === "discover"
-                ? "bg-white text-gray-900 shadow-2xs"
-                : "text-gray-500 hover:text-gray-900"
+                ? "bg-white text-[#174D25] shadow-2xs"
+                : "text-gray-600 hover:text-gray-900"
             }`}
           >
-            Find Workers
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("bookings")}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition flex-shrink-0 cursor-pointer ${
-              activeTab === "bookings"
-                ? "bg-white text-gray-900 shadow-2xs"
-                : "text-gray-500 hover:text-gray-900"
-            }`}
-          >
-            <span>My Bookings</span>
-            {labourBookings.length > 0 && (
-              <span className="rounded-full bg-[#24833A] px-1.5 py-0.2 text-[10px] font-extrabold text-white">
-                {labourBookings.length}
-              </span>
-            )}
+            {t("labour.findWorkersTab") || "Find Workers"}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab("provider")}
-            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition flex-shrink-0 cursor-pointer ${
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
               activeTab === "provider"
-                ? "bg-white text-gray-900 shadow-2xs"
-                : "text-gray-500 hover:text-gray-900"
+                ? "bg-white text-[#174D25] shadow-2xs"
+                : "text-gray-600 hover:text-gray-900"
             }`}
           >
-            <span>{myWorkerProfile ? "My Labour Profile" : "Register as Labour"}</span>
-            {myWorkerProfile ? (
-              <span className="rounded-full bg-blue-100 px-1.5 py-0.2 text-[10px] font-bold text-blue-800">
-                {myWorkerProfile.isActive !== false ? "Live" : "Paused"}
-              </span>
-            ) : (
-              <span className="rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-[#174D25]">
-                New
-              </span>
-            )}
+            {myWorkerProfile
+              ? t("labour.myProfileTab") || "My Labour Profile"
+              : t("labour.registerBtn") || "Register as Labour"}
           </button>
         </div>
       </div>
 
       {activeTab === "discover" && (
         <>
-          {/* Provider Callout Bar (Secondary Entry Point to Register as Labour) */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-blue-200/80 bg-blue-50/70 p-3 text-xs text-blue-900">
-            <div className="flex items-center gap-2">
-              <Briefcase size={16} className="text-blue-700 flex-shrink-0" />
-              <div>
-                <span className="font-bold">Want to work as agricultural labour?</span>
-                <p className="text-[11px] text-blue-800/80">
-                  Offer your agricultural skills and become discoverable to nearby farmers in your mandal.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (myWorkerProfile) {
-                  setActiveTab("provider");
-                } else {
-                  setIsRegisterModalOpen(true);
-                }
-              }}
-              className="inline-flex items-center justify-center gap-1 rounded-xl bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-800 cursor-pointer flex-shrink-0 self-start sm:self-auto"
-            >
-              <Plus size={13} />
-              <span>{myWorkerProfile ? "My Labour Profile" : "Register as Labour"}</span>
-            </button>
-          </div>
-
-          {/* Quick Operation Cards: Harvesting, Sowing, Spraying */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div
-              onClick={() => setSelectedWorkType("harvesting")}
-              className={`rounded-2xl border p-3.5 shadow-2xs transition cursor-pointer ${
-                selectedWorkType === "harvesting"
-                  ? "border-[#24833A] bg-[#F4FBF5] ring-2 ring-[#24833A]/20"
-                  : "border-gray-200 bg-white hover:border-[#24833A]/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#24833A]">
-                  <HardHat size={18} />
-                  <h3 className="text-xs font-bold text-gray-900">Harvesting Crew</h3>
-                </div>
-                <span className="text-[10px] font-bold text-[#24833A]">₹500/day</span>
-              </div>
-              <p className="mt-1 text-[11px] text-gray-500">
-                Paddy, cotton & chilli cutting teams
-              </p>
-            </div>
-
-            <div
-              onClick={() => setSelectedWorkType("sowing")}
-              className={`rounded-2xl border p-3.5 shadow-2xs transition cursor-pointer ${
-                selectedWorkType === "sowing"
-                  ? "border-[#24833A] bg-[#F4FBF5] ring-2 ring-[#24833A]/20"
-                  : "border-gray-200 bg-white hover:border-[#24833A]/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#24833A]">
-                  <Calendar size={18} />
-                  <h3 className="text-xs font-bold text-gray-900">Sowing & Nursery</h3>
-                </div>
-                <span className="text-[10px] font-bold text-[#24833A]">₹450/day</span>
-              </div>
-              <p className="mt-1 text-[11px] text-gray-500">
-                Line sowing & nursery transplantation
-              </p>
-            </div>
-
-            <div
-              onClick={() => setSelectedWorkType("spraying")}
-              className={`rounded-2xl border p-3.5 shadow-2xs transition cursor-pointer ${
-                selectedWorkType === "spraying"
-                  ? "border-[#24833A] bg-[#F4FBF5] ring-2 ring-[#24833A]/20"
-                  : "border-gray-200 bg-white hover:border-[#24833A]/50"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#24833A]">
-                  <Clock size={18} />
-                  <h3 className="text-xs font-bold text-gray-900">Spraying & Weeding</h3>
-                </div>
-                <span className="text-[10px] font-bold text-[#24833A]">₹400/day</span>
-              </div>
-              <p className="mt-1 text-[11px] text-gray-500">
-                Battery backpack & chemical protection
-              </p>
-            </div>
-          </div>
-
-          {/* Search & Work Type Filter Bar */}
-          <div className="flex flex-col gap-2.5 rounded-2xl bg-white p-4 border border-gray-200 shadow-2xs">
-            {/* Search Input */}
+          {/* Search, Skills & Availability Bar */}
+          <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 border border-gray-200 shadow-2xs">
             <div className="relative flex items-center w-full">
               <Search
                 size={18}
@@ -294,8 +199,12 @@ function LabourContent() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search workers by skill, crop, location (e.g. harvesting, Tenali, spraying)..."
+                placeholder={
+                  t("labour.searchPlaceholder") ||
+                  "Search workers by skill, district, mandal..."
+                }
                 className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-[#24833A] focus:ring-2 focus:ring-[#24833A]/20 transition"
+                aria-label={t("labour.searchPlaceholder") || "Search farm labour"}
               />
               {searchQuery && (
                 <button
@@ -309,8 +218,7 @@ function LabourContent() {
               )}
             </div>
 
-            {/* Filter Chips Bar */}
-            <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 pt-1">
+            <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1">
               <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
                 {WORK_TYPE_TABS.map((tab) => (
                   <button
@@ -328,7 +236,6 @@ function LabourContent() {
                 ))}
               </div>
 
-              {/* Availability Filter Toggle */}
               <button
                 type="button"
                 onClick={() =>
@@ -343,30 +250,35 @@ function LabourContent() {
                 }`}
               >
                 <CheckCircle2 size={13} />
-                <span>Available Only</span>
+                <span>{t("labour.availableOnly") || "Available Only"}</span>
               </button>
             </div>
           </div>
 
-          {/* Regional Network Status */}
-          <div className="flex items-center justify-between rounded-2xl border border-[#24833A]/20 bg-[#F4FBF5] px-4 py-2.5 text-xs text-gray-600">
-            <div className="flex items-center gap-2">
-              <MapPin size={14} className="text-[#24833A]" />
-              <span className="font-medium">
-                Active Cluster: <strong>Guntur & Warangal Mandal Network</strong>
-              </span>
-            </div>
-            <span className="text-[11px] font-bold text-[#24833A]">
-              {workers.length} Available Nearby
+          {/* Location Filters */}
+          <LocationFilterBar
+            value={locationFilter}
+            onChange={setLocationFilter}
+            userCoords={userCoords}
+            onRequestGps={handleRequestGps}
+            gpsStatus={gpsStatus}
+          />
+
+          {/* Wage & Direct Contact Disclaimer */}
+          <div className="flex items-start gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-[11px] text-gray-600">
+            <Info size={14} className="text-[#24833A] shrink-0 mt-0.5" />
+            <span>
+              {t("labour.directContactNote") ||
+                "Wages shown are indicative rates. Per-worker wages and total crew wages are listed separately. Confirm availability, work scope, and daily wages directly by Call or WhatsApp."}
             </span>
           </div>
 
-          {/* Worker Cards Grid or Empty State */}
+          {/* Worker Cards Grid */}
           {isLoading ? (
             <div className="flex flex-col items-center justify-center p-12 text-center">
               <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#24833A] border-t-transparent mb-3" />
               <p className="text-xs text-gray-500 font-medium">
-                Loading verified agricultural workers...
+                {t("labour.loading") || "Loading farm labour listings..."}
               </p>
             </div>
           ) : workers.length === 0 ? (
@@ -374,9 +286,12 @@ function LabourContent() {
               <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gray-100 text-gray-400 mb-3">
                 <UsersRound size={28} />
               </div>
-              <h3 className="text-sm font-bold text-gray-900">No Workers Found</h3>
+              <h2 className="text-sm font-bold text-gray-900">
+                {t("labour.emptyTitle") || "No Workers Found"}
+              </h2>
               <p className="mt-1 max-w-xs text-xs text-gray-500">
-                No agricultural teams match your current search or filters.
+                {t("labour.emptyDesc") ||
+                  "No workers matched your skill, availability, or location filters."}
               </p>
               <button
                 type="button"
@@ -384,70 +299,22 @@ function LabourContent() {
                 className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-100 cursor-pointer"
               >
                 <RotateCcw size={13} />
-                <span>Clear Filters & Search</span>
+                <span>{t("labour.resetFilters") || "Reset Filters"}</span>
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {workers.map((worker) => (
-                <LabourCard
-                  key={worker.id}
-                  worker={worker}
-                  onViewProfile={(w) => setSelectedWorkerForProfile(w)}
-                  onBook={(w) => handleOpenBooking(w)}
-                />
+                <LabourCard key={worker.id} worker={worker} />
               ))}
             </div>
           )}
         </>
       )}
 
-      {activeTab === "bookings" && (
-        /* Consumer Labour Bookings View */
-        <LabourBookingsView onFindWorkers={() => setActiveTab("discover")} />
-      )}
-
       {activeTab === "provider" && (
-        /* Provider Labour Profile & Dashboard View */
         <LabourProviderView onSwitchToDiscover={() => setActiveTab("discover")} />
       )}
-
-      {/* Worker Profile Modal */}
-      <WorkerProfileModal
-        worker={selectedWorkerForProfile}
-        isOpen={Boolean(selectedWorkerForProfile)}
-        onClose={() => setSelectedWorkerForProfile(null)}
-        onBook={(w) => handleOpenBooking(w)}
-      />
-
-      {/* Labour Booking Modal */}
-      <LabourBookingModal
-        worker={selectedWorkerForBooking}
-        isOpen={Boolean(selectedWorkerForBooking)}
-        onClose={() => setSelectedWorkerForBooking(null)}
-        onBookingSuccess={handleBookingSuccess}
-      />
-
-      {/* Booking Success Modal */}
-      <LabourBookingSuccessModal
-        booking={latestBooking}
-        isOpen={isSuccessModalOpen}
-        onClose={() => setIsSuccessModalOpen(false)}
-        onViewBookings={() => {
-          setIsSuccessModalOpen(false);
-          setActiveTab("bookings");
-        }}
-      />
-
-      {/* Register Labour Modal (Quick action from discovery) */}
-      <RegisterLabourModal
-        isOpen={isRegisterModalOpen}
-        onClose={() => setIsRegisterModalOpen(false)}
-        onSuccess={() => {
-          setIsRegisterModalOpen(false);
-          setActiveTab("provider");
-        }}
-      />
     </div>
   );
 }

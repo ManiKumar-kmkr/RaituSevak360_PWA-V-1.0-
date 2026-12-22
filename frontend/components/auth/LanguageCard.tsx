@@ -28,8 +28,8 @@ export default function LanguageCard({
         shadow-sm outline-none active:scale-[0.98]
         ${
           isSelected
-            ? "border-2 border-[#24833A] bg-[#F4FBF5] text-[#174D25] ring-2 ring-[#24833A]/10"
-            : "border border-gray-200 bg-white text-gray-800 hover:border-[#24833A]/40"
+            ? "border-2 border-[#14532D] bg-[#ECFDF3] text-[#14532D] ring-2 ring-[#16A34A]/15"
+            : "border border-[#DCE8DA] bg-[#F8FAF5] text-[#0F291A] hover:border-[#16A34A]/50 hover:bg-white"
         }
       `}
       aria-pressed={isSelected}
@@ -41,8 +41,8 @@ export default function LanguageCard({
             flex h-5 w-5 items-center justify-center rounded-full transition
             ${
               isSelected
-                ? "bg-[#24833A] text-white"
-                : "border border-gray-300 bg-white"
+                ? "bg-[#14532D] text-white"
+                : "border border-[#BDD3BE] bg-white"
             }
           `}
         >
@@ -58,7 +58,7 @@ export default function LanguageCard({
       {/* English Label Subtext */}
       <span
         className={`mt-1 text-xs font-medium ${
-          isSelected ? "text-[#24833A]" : "text-gray-400"
+          isSelected ? "text-[#14532D]" : "text-[#5C7365]"
         }`}
       >
         {englishLabel}

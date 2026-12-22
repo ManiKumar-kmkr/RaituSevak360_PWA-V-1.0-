@@ -38,6 +38,7 @@ export const config = {
       `http://localhost:${backendPort}/api/auth/google/callback`,
   },
   aiApiUrl: process.env.AI_API_URL || 'http://localhost:8000/api/v1',
+  demoAuthEnabled: process.env.DEMO_AUTH_ENABLED === 'true',
 };
 
 export default config;

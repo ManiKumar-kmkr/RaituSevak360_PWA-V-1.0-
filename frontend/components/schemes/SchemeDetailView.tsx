@@ -1,28 +1,23 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import {
-  ArrowLeft,
   Building,
   Landmark,
   Calendar,
   CheckCircle2,
   Clock,
-  Sparkles,
   ExternalLink,
   ShieldCheck,
   FileText,
   Phone,
   AlertCircle,
-  HelpCircle,
-  Share2,
-  Check,
+  AlertTriangle,
+  Archive,
+  Target,
 } from "lucide-react";
-import { GovernmentScheme, SchemeEligibilityEvaluation } from "@/types/government-scheme";
-import { governmentSchemesService } from "@/services/government-schemes";
+import { GovernmentScheme } from "@/types/government-scheme";
 import { useTranslation } from "@/hooks/useTranslation";
-import { useAuthStore } from "@/store/auth-store";
-import EligibilityHelperModal from "./EligibilityHelperModal";
 import BackButton from "@/components/ui/BackButton";
 
 interface SchemeDetailViewProps {
@@ -33,79 +28,57 @@ interface SchemeDetailViewProps {
 
 export default function SchemeDetailView({
   scheme,
-  onBack,
-  showBackButton = true,
+  onBack: _onBack,
+  showBackButton = false,
 }: SchemeDetailViewProps) {
-  const { t } = useTranslation();
-  const user = useAuthStore((state) => state.user);
-
-  const [isEligibilityModalOpen, setIsEligibilityModalOpen] = useState(false);
-  const [eligibilityEvaluation, setEligibilityEvaluation] =
-    useState<SchemeEligibilityEvaluation | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
+  const { t, language } = useTranslation();
+  const isTe = language === "te" && Boolean(scheme.localizedTe);
+  const localized = isTe ? scheme.localizedTe! : null;
 
   const isCentral = scheme.governmentLevel === "central";
-  const isActive = scheme.status === "active";
+  const status = scheme.status;
 
-  const handleCheckEligibility = async () => {
-    const evaluation = await governmentSchemesService.checkEligibility(scheme.id, {
-      hasLand: true,
-      state: "Telangana",
-      isFarmer: true,
-    });
-    setEligibilityEvaluation(evaluation);
-    setIsEligibilityModalOpen(true);
-  };
+  const displayName = localized?.name || scheme.name;
+  const displayMinistry = localized?.ministry || scheme.ministry;
+  const displayDepartment = localized?.department || scheme.department;
+  const displayDescription = localized?.shortDescription || scheme.shortDescription;
+  const displayStatusNote = localized?.statusNote || scheme.statusNote;
+  const displayObjectives = localized?.detailedObjectives || scheme.detailedObjectives;
+  const displayBenefitHeadline = localized?.benefitHeadline || scheme.benefit.headline;
+  const displayBenefitDesc = localized?.benefitDescription || scheme.benefit.description;
+  const displayBenefitAmount = localized?.amountOrSubsidy || scheme.benefit.amountOrSubsidy;
+  const displayBenefitFreq = localized?.paymentFrequency || scheme.benefit.paymentFrequency;
+  const displayBeneficiaries = localized?.targetBeneficiaries || scheme.eligibility.targetBeneficiaries;
+  const displayLandReq = localized?.landholdingRequirement || scheme.eligibility.landholdingRequirement;
+  const displayLocationState = localized?.locationState || scheme.eligibility.locationState;
+  const displayExclusions = localized?.incomeOrExclusions || scheme.eligibility.incomeOrExclusions;
+  const displayOtherConds = localized?.otherConditions || scheme.eligibility.otherConditions;
+  const displayDocuments = localized?.documents || scheme.documents;
+  const displayDeadline = localized?.applicationDeadline || scheme.importantDates.applicationDeadline;
+  const displayPeriod = localized?.schemePeriod || scheme.importantDates.schemePeriod;
+  const displayApplySummary = localized?.howToApplySummary || scheme.howToApply.summary;
+  const displayApplySteps = localized?.howToApplySteps || scheme.howToApply.steps;
+  const displayApplyNote = localized?.howToApplyNote || scheme.howToApply.note;
 
-  const handleApplyExternal = () => {
-    if (scheme.officialApplicationUrl && scheme.officialApplicationUrl.startsWith("http")) {
-      window.open(scheme.officialApplicationUrl, "_blank", "noopener,noreferrer");
-    }
-  };
-
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2000);
-    }
-  };
+  const hasValidOfficialWebsite =
+    Boolean(scheme.officialWebsite) && scheme.officialWebsite.startsWith("https://");
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 pb-28">
-      {/* Top Header & Navigation */}
-      <div className={`flex items-center ${showBackButton ? "justify-between" : "justify-end"}`}>
-        {showBackButton && (
+      {/* Top Navigation */}
+      {showBackButton && (
+        <div className="flex items-center justify-between">
           <BackButton
-            onClick={onBack}
+            onClick={_onBack}
             label={t("schemes.backToSchemes") || "Back to Schemes"}
           />
-        )}
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={handleShare}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50 transition cursor-pointer"
-          aria-label="Share scheme link"
-        >
-          {copiedLink ? (
-            <>
-              <Check size={14} className="text-[#24833A]" />
-              <span className="text-[#24833A] font-bold">Link Copied</span>
-            </>
-          ) : (
-            <>
-              <Share2 size={13} />
-              <span>Share</span>
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Ministry & Level Banner */}
+      {/* Ministry, Classification & Title Header */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
         <div className="flex flex-col gap-3">
-          {/* Top Badges */}
+          {/* Badges */}
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -119,105 +92,136 @@ export default function SchemeDetailView({
                 {isCentral
                   ? t("schemes.centralScheme") || "Central Scheme"
                   : scheme.stateName
-                  ? `${scheme.stateName} State Scheme`
+                  ? `${localized?.locationState || scheme.stateName} ${
+                      t("schemes.stateTagSuffix") || "State"
+                    }`
                   : t("schemes.stateScheme") || "State Scheme"}
               </span>
             </span>
 
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                isActive
-                  ? "bg-emerald-50 text-[#24833A] border border-emerald-200"
-                  : "bg-amber-50 text-amber-800 border border-amber-200"
-              }`}
-            >
-              {isActive ? (
-                <>
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#24833A] animate-pulse" />
-                  <span>{t("schemes.activeScheme") || "Active Scheme"}</span>
-                </>
-              ) : (
-                <>
-                  <Clock size={11} />
-                  <span>{t("schemes.upcomingScheme") || "Upcoming Scheme"}</span>
-                </>
-              )}
-            </span>
-
-            {scheme.isPotentiallyEligible && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full bg-[#E4F0DD] px-2.5 py-0.5 text-[11px] font-bold text-[#174D25] border border-[#24833A]/20"
-                title="Informational helper indication based on local profile data"
-              >
-                <Sparkles size={12} className="text-[#24833A]" />
-                <span>{t("schemes.potentiallyEligible") || "Potentially eligible"}</span>
+            {status === "active" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-[#24833A] border border-emerald-200">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#24833A]" />
+                <span>{t("schemes.activeScheme") || "Active"}</span>
+              </span>
+            ) : status === "closed" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-gray-700 border border-gray-300">
+                <Archive size={11} />
+                <span>{t("schemes.closedScheme") || "Closed"}</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-200">
+                <AlertTriangle size={11} />
+                <span>{t("schemes.unverifiedScheme") || "Unverified"}</span>
               </span>
             )}
+
+            <span className="inline-flex items-center rounded-full bg-gray-50 px-2.5 py-0.5 text-[11px] font-semibold text-gray-600 border border-gray-200">
+              {scheme.categories.join(" • ")}
+            </span>
           </div>
 
-          {/* Ministry / Department Hierarchy */}
+          {/* Department Hierarchy */}
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
-              {scheme.ministry}
+              {displayMinistry}
             </p>
-            {scheme.department && (
+            {displayDepartment && (
               <p className="text-[11px] font-medium text-gray-400">
-                {scheme.department}
+                {displayDepartment}
               </p>
             )}
           </div>
 
-          {/* Scheme Title */}
+          {/* Scheme Name */}
           <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 leading-tight">
-            {scheme.name}
+            {displayName}
           </h1>
 
-          {/* Detailed Summary */}
+          {/* Short Description */}
           <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-            {scheme.shortDescription}
+            {displayDescription}
           </p>
 
-          {/* Source Verification Badge */}
-          <div className="flex items-center gap-2 pt-2 border-t border-gray-100 text-[11px] text-gray-500">
-            <ShieldCheck size={14} className="text-[#24833A]" />
+          {/* Status Notice Banner for Closed or Unverified Schemes */}
+          {displayStatusNote && (
+            <div
+              className={`rounded-xl p-3.5 text-xs leading-relaxed flex items-start gap-2.5 border ${
+                status === "closed"
+                  ? "bg-gray-50 border-gray-200 text-gray-800"
+                  : "bg-amber-50/80 border-amber-200 text-amber-900"
+              }`}
+            >
+              <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+              <span>{displayStatusNote}</span>
+            </div>
+          )}
+
+          {/* Source & Last Verified */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 text-[11px] text-gray-500">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={14} className="text-[#24833A]" />
+              <span>
+                {t("schemes.verifiedSource") || "Official Reference"}:{" "}
+                <strong className="text-gray-700">{scheme.source.name}</strong>
+              </span>
+            </div>
             <span>
-              {t("schemes.verifiedSource") || "Verified Official Source"}:{" "}
-              <strong className="text-gray-700">{scheme.source.name}</strong> (
-              {t("schemes.lastVerified") || "Verified"}: {scheme.lastVerified})
+              {t("schemes.lastVerified") || "Last Verified"}:{" "}
+              <strong className="text-gray-700">{scheme.lastVerified}</strong>
             </span>
           </div>
         </div>
       </div>
 
-      {/* Verified Financial Benefit Block */}
+      {/* Detailed Objectives Section */}
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
+        <h2 className="text-sm sm:text-base font-bold text-gray-900 border-b border-gray-100 pb-3 flex items-center gap-2">
+          <Target size={18} className="text-[#24833A]" />
+          <span>{t("schemes.detailedObjectives") || "Detailed Objectives"}</span>
+        </h2>
+
+        <ul className="mt-3.5 space-y-2">
+          {displayObjectives.map((obj, idx) => (
+            <li key={idx} className="flex items-start gap-2.5 text-xs text-gray-700 leading-relaxed">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#24833A] mt-1.5 shrink-0" />
+              <span>{obj}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Benefits Block */}
       <div className="rounded-2xl border border-[#24833A]/25 bg-gradient-to-br from-[#F4F9F2] to-[#E9F5E6] p-5 shadow-2xs">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <span className="text-[11px] font-bold text-[#174D25] uppercase tracking-wider">
-              {t("schemes.financialBenefit") || "Financial Benefit"}
+              {t("schemes.financialBenefit") || "Benefits"}
             </span>
             <h2 className="text-base sm:text-lg font-extrabold text-[#174D25] mt-0.5">
-              {scheme.benefit.headline}
+              {displayBenefitHeadline}
             </h2>
           </div>
           <div className="self-start sm:self-auto rounded-xl bg-white px-3.5 py-1.5 border border-[#24833A]/20 shadow-2xs">
             <span className="text-sm sm:text-base font-black text-[#174D25]">
-              {scheme.benefit.amountOrSubsidy}
+              {displayBenefitAmount}
             </span>
           </div>
         </div>
 
         <p className="mt-2.5 text-xs text-gray-700 leading-relaxed">
-          {scheme.benefit.description}
+          {displayBenefitDesc}
         </p>
 
         <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-[#174D25]">
           <Clock size={13} />
-          <span>Payment Schedule: {scheme.benefit.paymentFrequency}</span>
+          <span>
+            {t("schemes.disbursementCycle") || "Schedule"}: {displayBenefitFreq}
+          </span>
         </div>
       </div>
 
-      {/* Official Eligibility Criteria */}
+      {/* Eligibility Criteria */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
         <h2 className="text-sm sm:text-base font-bold text-gray-900 border-b border-gray-100 pb-3 flex items-center gap-2">
           <CheckCircle2 size={18} className="text-[#24833A]" />
@@ -227,10 +231,10 @@ export default function SchemeDetailView({
         <div className="mt-4 space-y-4">
           <div>
             <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-              Target Beneficiaries
+              {t("schemes.targetBeneficiariesLabel") || "Target Beneficiaries"}
             </h3>
             <ul className="mt-2 space-y-1.5">
-              {scheme.eligibility.targetBeneficiaries.map((item, idx) => (
+              {displayBeneficiaries.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2 text-xs text-gray-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#24833A] mt-1.5 shrink-0" />
                   <span>{item}</span>
@@ -241,29 +245,29 @@ export default function SchemeDetailView({
 
           <div>
             <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-              Landholding Requirement
+              {t("schemes.landholdingLabel") || "Landholding / Activity Requirement"}
             </h3>
             <p className="mt-1 text-xs text-gray-700 leading-relaxed">
-              {scheme.eligibility.landholdingRequirement}
+              {displayLandReq}
             </p>
           </div>
 
           <div>
             <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-              State & Territorial Scope
+              {t("schemes.territorialScopeLabel") || "State & Territorial Scope"}
             </h3>
             <p className="mt-1 text-xs text-gray-700 leading-relaxed">
-              {scheme.eligibility.locationState}
+              {displayLocationState}
             </p>
           </div>
 
-          {scheme.eligibility.incomeOrExclusions.length > 0 && (
+          {displayExclusions.length > 0 && (
             <div>
               <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-                Exclusions & Ineligible Categories
+                {t("schemes.exclusionsLabel") || "Exclusions & Limitations"}
               </h3>
               <ul className="mt-2 space-y-1.5">
-                {scheme.eligibility.incomeOrExclusions.map((item, idx) => (
+                {displayExclusions.map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2 text-xs text-gray-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-red-400 mt-1.5 shrink-0" />
                     <span>{item}</span>
@@ -273,13 +277,13 @@ export default function SchemeDetailView({
             </div>
           )}
 
-          {scheme.eligibility.otherConditions.length > 0 && (
+          {displayOtherConds.length > 0 && (
             <div>
               <h3 className="text-xs font-bold text-gray-800 uppercase tracking-wide">
-                Mandatory Operational Conditions
+                {t("schemes.mandatoryConditionsLabel") || "Operational Conditions"}
               </h3>
               <ul className="mt-2 space-y-1.5">
-                {scheme.eligibility.otherConditions.map((item, idx) => (
+                {displayOtherConds.map((item, idx) => (
                   <li key={idx} className="flex items-start gap-2 text-xs text-gray-700">
                     <span className="h-1.5 w-1.5 rounded-full bg-blue-500 mt-1.5 shrink-0" />
                     <span>{item}</span>
@@ -299,7 +303,7 @@ export default function SchemeDetailView({
         </h2>
 
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {scheme.documents.map((doc, idx) => (
+          {displayDocuments.map((doc, idx) => (
             <div
               key={idx}
               className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5 flex flex-col justify-between"
@@ -314,7 +318,9 @@ export default function SchemeDetailView({
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >
-                    {doc.mandatory ? "Mandatory" : "Optional"}
+                    {doc.mandatory
+                      ? t("schemes.mandatoryLabel") || "Mandatory"
+                      : t("schemes.optionalLabel") || "Optional"}
                   </span>
                 </div>
                 {doc.description && (
@@ -328,7 +334,7 @@ export default function SchemeDetailView({
         </div>
       </div>
 
-      {/* Important Dates */}
+      {/* Schedule / Important Dates */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
         <h2 className="text-sm sm:text-base font-bold text-gray-900 border-b border-gray-100 pb-3 flex items-center gap-2">
           <Calendar size={18} className="text-[#24833A]" />
@@ -336,36 +342,35 @@ export default function SchemeDetailView({
         </h2>
 
         <div className="mt-3.5 space-y-2 text-xs text-gray-700">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-gray-900 w-36">Application Deadline:</span>
-            <span>{scheme.importantDates.applicationDeadline}</span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <span className="font-bold text-gray-900 sm:w-40">
+              {t("schemes.enrollmentWindowLabel") || "Enrollment Window"}:
+            </span>
+            <span>{displayDeadline}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-gray-900 w-36">Scheme Period:</span>
-            <span>{scheme.importantDates.schemePeriod}</span>
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
+            <span className="font-bold text-gray-900 sm:w-40">
+              {t("schemes.schemePeriodLabel") || "Scheme Cycle"}:
+            </span>
+            <span>{displayPeriod}</span>
           </div>
-          {scheme.importantDates.details && (
-            <p className="mt-2 text-[11px] text-gray-500 leading-normal">
-              {scheme.importantDates.details}
-            </p>
-          )}
         </div>
       </div>
 
-      {/* How to Apply Section (Strictly directs to Official Government Portal) */}
+      {/* Application Procedure Through Official Channels */}
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs">
         <h2 className="text-sm sm:text-base font-bold text-gray-900 border-b border-gray-100 pb-3 flex items-center gap-2">
           <Landmark size={18} className="text-[#24833A]" />
-          <span>{t("schemes.howToApply") || "How to Apply"}</span>
+          <span>{t("schemes.howToApply") || "Application Procedure via Official Channels"}</span>
         </h2>
 
         <div className="mt-4">
           <p className="text-xs text-gray-700 leading-relaxed font-medium">
-            {scheme.howToApply.summary}
+            {displayApplySummary}
           </p>
 
           <ol className="mt-3 space-y-2">
-            {scheme.howToApply.steps.map((step, idx) => (
+            {displayApplySteps.map((step, idx) => (
               <li
                 key={idx}
                 className="flex items-start gap-2.5 rounded-xl bg-gray-50 p-2.5 text-xs text-gray-800"
@@ -378,14 +383,13 @@ export default function SchemeDetailView({
             ))}
           </ol>
 
-          {/* Safety & Compliance Notice: No Fake Forms */}
           <div className="mt-4 rounded-xl bg-amber-50/70 p-3.5 border border-amber-200/80 text-[11px] text-amber-900 leading-relaxed flex items-start gap-2">
             <AlertCircle size={15} className="text-amber-700 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold">Official Government Submission: </span>
               <span>
-                {scheme.howToApply.note ||
-                  "RaituSevak360 assists farmers with discovery and navigation. Government applications are submitted strictly through the official department portal."}
+                {displayApplyNote ||
+                  t("schemes.officialDisclaimer") ||
+                  "RaituSevak360 provides scheme discovery information only; official procedures take place strictly through government offices and websites."}
               </span>
             </div>
           </div>
@@ -405,7 +409,7 @@ export default function SchemeDetailView({
               href={`tel:${scheme.helpline.number}`}
               className="text-base sm:text-lg font-black text-[#174D25] hover:underline"
             >
-              📞 {scheme.helpline.number}
+              {scheme.helpline.number}
             </a>
             <p className="text-xs text-gray-600 mt-0.5">{scheme.helpline.label}</p>
             {scheme.helpline.hours && (
@@ -418,68 +422,43 @@ export default function SchemeDetailView({
             className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#24833A]/30 bg-[#E4F0DD] px-4 py-2 text-xs font-bold text-[#174D25] hover:bg-[#d6e9cd] transition"
           >
             <Phone size={13} />
-            <span>Call Helpline</span>
+            <span>{t("schemes.callHelpline") || "Call Helpline"}</span>
           </a>
         </div>
+      </div>
+
+      {/* Official Website Link Action */}
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold text-gray-900">
+            {scheme.howToApply.portalName}
+          </p>
+          <p className="text-[11px] text-gray-500 break-all">
+            {scheme.officialWebsite}
+          </p>
+        </div>
+
+        {hasValidOfficialWebsite && (
+          <a
+            href={scheme.officialWebsite}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#24833A] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1e6e30] active:scale-95 transition shadow-sm shrink-0"
+            aria-label={`${t("schemes.officialWebsite") || "Official Website"} - ${displayName}`}
+          >
+            <span>{t("schemes.officialWebsite") || "Official Website"}</span>
+            <ExternalLink size={14} />
+          </a>
+        )}
       </div>
 
       {/* Non-Affiliation Legal Disclaimer */}
       <div className="rounded-2xl bg-gray-50 p-4 border border-gray-200 text-[11px] text-gray-500 leading-relaxed">
         <p>
           {t("schemes.officialDisclaimer") ||
-            "RaituSevak360 is not affiliated with the Government of India or State Governments. RaituSevak360 assists farmers in discovering schemes; all applications and verifications occur exclusively on official government portals."}
+            "RaituSevak360 is not affiliated with the Government of India or State Governments. RaituSevak360 provides scheme information for discovery only; verify official criteria and submit applications strictly through official government portals."}
         </p>
       </div>
-
-      {/* Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-4 py-3 shadow-lg">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          {/* Check Eligibility Button */}
-          <button
-            type="button"
-            onClick={handleCheckEligibility}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-3 text-xs font-bold text-gray-800 hover:bg-gray-50 active:scale-95 transition cursor-pointer shadow-2xs"
-            aria-label="Check your profile eligibility informationally"
-          >
-            <ShieldCheck size={16} className="text-[#24833A]" />
-            <span>{t("schemes.checkEligibility") || "Check Eligibility"}</span>
-          </button>
-
-          {/* Apply Now Button: Verified Safe External Link */}
-          {scheme.officialApplicationUrl && scheme.officialApplicationUrl.startsWith("http") ? (
-            <button
-              type="button"
-              onClick={handleApplyExternal}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#24833A] px-5 py-3 text-xs font-bold text-white hover:bg-[#1e6f31] active:scale-95 transition shadow-sm cursor-pointer"
-              aria-label={`Apply on official portal for ${scheme.name}`}
-            >
-              <span>{t("schemes.applyNow") || "Apply Now"}</span>
-              <ExternalLink size={14} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-gray-200 px-4 py-3 text-xs font-bold text-gray-500 cursor-not-allowed"
-              title={
-                t("schemes.applyUnavailable") ||
-                "Official application link unavailable. Please visit the scheme's official portal."
-              }
-            >
-              <span>{t("schemes.applyNow") || "Apply Now"}</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Eligibility Helper Modal */}
-      <EligibilityHelperModal
-        scheme={scheme}
-        evaluation={eligibilityEvaluation}
-        isOpen={isEligibilityModalOpen}
-        onClose={() => setIsEligibilityModalOpen(false)}
-        onApplyExternal={handleApplyExternal}
-      />
     </div>
   );
 }

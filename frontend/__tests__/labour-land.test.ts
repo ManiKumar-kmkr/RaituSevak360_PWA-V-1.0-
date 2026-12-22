@@ -35,12 +35,16 @@ describe("Farm Labour Service & Discovery Flow", () => {
     });
   });
 
-  test("retrieves worker by ID", async () => {
+  test("retrieves worker by ID without fabricated verification or phone", async () => {
     const worker = await labourService.getWorkerById("wrk-01");
     expect(worker).toBeDefined();
-    expect(worker?.name).toContain("Anji Reddy");
+    expect(worker?.name).toContain("Sample Harvest Crew");
     expect(worker?.dailyRate).toBe(500);
-    expect(worker?.verified).toBe(true);
+    expect(worker?.isSample).toBe(true);
+    expect(worker?.contactConsent).toBe(false);
+    expect(worker?.phone).toBeUndefined();
+    expect((worker as unknown as Record<string, unknown>).verified).toBeUndefined();
+    expect((worker as unknown as Record<string, unknown>).rating).toBeUndefined();
   });
 });
 
@@ -75,12 +79,23 @@ describe("Farm Land Service & Rental Discovery Flow", () => {
     });
   });
 
-  test("retrieves land plot by ID with irrigation and lease terms", async () => {
+  test("retrieves land plot by ID without fabricated verification or phone", async () => {
     const land = await landService.getLandById("lnd-01");
     expect(land).toBeDefined();
     expect(land?.acreage).toBe(5.5);
     expect(land?.pricePerAcrePerYear).toBe(32000);
-    expect(land?.verifiedOwner).toBe(true);
+    expect(land?.isSample).toBe(true);
+    expect(land?.contactConsent).toBe(false);
+    expect(land?.ownerPhone).toBeUndefined();
+    expect((land as unknown as Record<string, unknown>).verifiedOwner).toBeUndefined();
+  });
+
+  test("filters land plots by location district", async () => {
+    const warangalPlots = await landService.getLandListings({
+      location: { district: "Warangal" },
+    });
+    expect(warangalPlots.length).toBeGreaterThan(0);
+    warangalPlots.forEach((p) => expect(p.district).toBe("Warangal"));
   });
 });
 
@@ -158,25 +173,27 @@ describe("Zustand Persistent State: Labour Bookings & Land Rental Requests", () 
       id: "wrk-user-1234",
       name: "Ramesh Kumar Reddy",
       avatar: "RR",
+      workerType: "individual" as const,
       workTypes: ["harvesting" as const, "general" as const],
       specialization: "Harvesting & Farm Work Crew",
       skills: ["Sickle Harvesting", "Paddy Threshing"],
       experienceYears: 6,
-      rating: 5.0,
-      reviewCount: 1,
       dailyRate: 480,
+      wageUnit: "per_day" as const,
       location: "Madikonda, Kazipet",
       mandal: "Kazipet",
       district: "Warangal",
-      distanceKm: 0.5,
+      state: "Telangana",
       availability: "available" as const,
-      verificationStatus: "pending_verification" as const,
       isActive: true,
       languages: ["Telugu"],
-      verified: false,
       bio: "Available for paddy harvest in Warangal cluster",
-      completedJobs: 0,
+      phone: "9876543210",
+      contactConsent: true,
+      isAdultConfirmed: true,
+      ownerUserId: "user-1234",
       isMyProfile: true,
+      isSample: false,
     };
 
     useCartStore.getState().setMyWorkerProfile(mockProfile);
@@ -186,7 +203,7 @@ describe("Zustand Persistent State: Labour Bookings & Land Rental Requests", () 
     expect(state.myWorkerProfile?.name).toBe("Ramesh Kumar Reddy");
     expect(state.myWorkerProfile?.isMyProfile).toBe(true);
     expect(state.myWorkerProfile?.availability).toBe("available");
-    expect(state.myWorkerProfile?.verificationStatus).toBe("pending_verification");
+    expect(state.myWorkerProfile?.contactConsent).toBe(true);
     expect(state.myWorkerProfile?.isActive).toBe(true);
 
     // Edit profile - should update existing record without changing ID
@@ -220,25 +237,27 @@ describe("Zustand Persistent State: Labour Bookings & Land Rental Requests", () 
       id: "wrk-user-discovery-test",
       name: "Farmer Krishna Reddy",
       avatar: "KR",
+      workerType: "crew" as const,
+      crewSize: 5,
       workTypes: ["harvesting" as const],
       specialization: "Paddy Harvesting Expert",
       skills: ["Sickle Harvesting"],
       experienceYears: 10,
-      rating: 5.0,
-      reviewCount: 0,
       dailyRate: 550,
+      wageUnit: "per_day" as const,
       location: "Kazipet",
       mandal: "Kazipet",
       district: "Warangal",
-      distanceKm: 0.8,
+      state: "Telangana",
       availability: "available" as const,
-      verificationStatus: "pending_verification" as const,
       isActive: true,
       languages: ["Telugu"],
-      verified: false,
       bio: "Local expert harvest crew lead",
-      completedJobs: 0,
+      phone: "9876543211",
+      contactConsent: true,
+      isAdultConfirmed: true,
       isMyProfile: true,
+      isSample: false,
     };
 
     // Active profile must be discoverable at top of workers list
@@ -279,12 +298,13 @@ describe("Zustand Persistent State: Labour Bookings & Land Rental Requests", () 
       leaseTerms: "1 Year lease",
       waterSource: "Electric 3-phase pump",
       fenced: true,
-      verifiedOwner: false,
-      verificationStatus: "pending_verification" as const,
       isActive: true,
       ownerName: "Ramesh Kumar Reddy",
+      ownerPhone: "9876543210",
+      contactConsent: true,
       availability: "available" as const,
       isMyListing: true,
+      isSample: false,
     };
 
     useCartStore.getState().addMyLandListing(mockLand);
@@ -345,12 +365,13 @@ describe("Zustand Persistent State: Labour Bookings & Land Rental Requests", () 
       leaseTerms: "1 Year",
       waterSource: "Canal Feeder",
       fenced: true,
-      verifiedOwner: false,
-      verificationStatus: "pending_verification" as const,
       isActive: true,
       ownerName: "Farmer Krishna Reddy",
+      ownerPhone: "9876543211",
+      contactConsent: true,
       availability: "available" as const,
       isMyListing: true,
+      isSample: false,
     };
 
     // Active listing must appear at the top of rental discovery

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280" role="img" aria-label="Cotton Crop Illustration">
+  <defs>
+    <linearGradient id="bgCotton" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F0FDF4"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="280" fill="url(#bgCotton)"/>
+  <path d="M0 220 Q160 200 320 222 T480 215 L480 280 L0 280 Z" fill="#15803D" opacity="0.24"/>
+  <g stroke="#166534" stroke-width="5" fill="none" stroke-linecap="round">
+    <path d="M240 245 L240 120"/>
+    <path d="M240 190 Q200 165 170 140"/>
+    <path d="M240 170 Q280 145 310 120"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2">
+    <circle cx="165" cy="134" r="18"/>
+    <circle cx="182" cy="138" r="15"/>
+    <circle cx="174" cy="122" r="15"/>
+    <circle cx="240" cy="112" r="20"/>
+    <circle cx="258" cy="118" r="16"/>
+    <circle cx="222" cy="118" r="16"/>
+    <circle cx="310" cy="118" r="18"/>
+    <circle cx="326" cy="124" r="14"/>
+    <circle cx="295" cy="124" r="14"/>
+  </g>
+  <g fill="#15803D">
+    <path d="M155 148 Q174 162 192 148 L174 166 Z"/>
+    <path d="M220 128 Q240 144 260 128 L240 148 Z"/>
+    <path d="M292 132 Q310 146 328 132 L310 150 Z"/>
+  </g>
+</svg>

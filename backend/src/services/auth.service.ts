@@ -185,6 +185,122 @@ function findOrCreateGoogleUser(profile: {
 }
 
 // ============================================================
+// DEVELOPMENT-ONLY DEMO ACCOUNT SEEDING
+// ============================================================
+
+interface DemoAccountSeed {
+  id: string;
+  name: string;
+  mobile: string;
+  email: string;
+  role: string;
+}
+
+const DEVELOPMENT_DEMO_ACCOUNTS: DemoAccountSeed[] = [
+  {
+    id: 'demo_farmer',
+    name: 'Raju Reddy (Demo Farmer)',
+    mobile: '9999999999',
+    email: 'demo.farmer@example.test',
+    role: 'farmer',
+  },
+  {
+    id: 'demo_seller',
+    name: 'Lakshmi Agro Store (Demo Seller)',
+    mobile: '8888888888',
+    email: 'demo.seller@example.test',
+    role: 'seller',
+  },
+  {
+    id: 'demo_expert',
+    name: 'Dr. Kavitha Rao (Demo Expert)',
+    mobile: '7777777777',
+    email: 'demo.expert@example.test',
+    role: 'expert',
+  },
+  {
+    id: 'demo_student',
+    name: 'Arjun Verma (Demo Student)',
+    mobile: '6666666666',
+    email: 'demo.student@example.test',
+    role: 'student',
+  },
+  {
+    id: 'demo_government',
+    name: 'Suresh Babu (Demo Officer)',
+    mobile: '5555555555',
+    email: 'demo.government@example.test',
+    role: 'government',
+  },
+];
+
+export function isDemoAuthEnabled(): boolean {
+  return config.env === 'development' && config.demoAuthEnabled;
+}
+
+function isSeededDemoMobile(mobile: string): boolean {
+  return (
+    isDemoAuthEnabled() &&
+    DEVELOPMENT_DEMO_ACCOUNTS.some((account) => account.mobile === mobile)
+  );
+}
+
+/**
+ * Seeds development-only demo accounts into the in-memory store.
+ * Strictly gated by NODE_ENV=development and DEMO_AUTH_ENABLED=true.
+ * Idempotent: skips accounts that already exist without overwriting.
+ */
+export function seedDevelopmentDemoUsers(): PublicUserRecord[] {
+  if (!isDemoAuthEnabled()) {
+    return [];
+  }
+
+  const localDemoPassword = process.env.DEMO_USER_PASSWORD || 'Demo@123';
+  const createdOrExisting: PublicUserRecord[] = [];
+  let newlySeededCount = 0;
+
+  for (const account of DEVELOPMENT_DEMO_ACCOUNTS) {
+    const existing =
+      usersStore.get(account.id) ||
+      findUserByMobileSync(account.mobile) ||
+      findUserByEmailSync(account.email);
+
+    if (existing) {
+      createdOrExisting.push(sanitizeUser(existing));
+      continue;
+    }
+
+    const demoUser: UserRecord = {
+      id: account.id,
+      name: account.name,
+      email: normalizeEmail(account.email),
+      mobile: account.mobile,
+      passwordHash: hashPassword(localDemoPassword),
+      authProvider: 'email',
+      role: normalizeRole(account.role),
+      language: 'en',
+      isVerified: true,
+      createdAt: new Date().toISOString(),
+    };
+
+    usersStore.set(demoUser.id, demoUser);
+    createdOrExisting.push(sanitizeUser(demoUser));
+    newlySeededCount += 1;
+  }
+
+  if (newlySeededCount > 0) {
+    console.log(
+      `[AuthService] Seeded ${newlySeededCount} development demo accounts (DEMO_AUTH_ENABLED=true).`
+    );
+  }
+
+  return createdOrExisting;
+}
+
+// Seed development demo accounts on module startup when enabled in development
+seedDevelopmentDemoUsers();
+
+// ============================================================
 // AUTH SERVICE
 // ============================================================
 
@@ -273,7 +389,7 @@ export const authService = {
   }> {
     const cleanMobile = mobile ? mobile.trim() : '';
 
-    if (!cleanMobile || !MOBILE_REGEX.test(cleanMobile)) {
+    if (!cleanMobile || (!MOBILE_REGEX.test(cleanMobile) && !isSeededDemoMobile(cleanMobile))) {
       throw new Error('Enter a valid 10-digit Indian mobile number.');
     }
 

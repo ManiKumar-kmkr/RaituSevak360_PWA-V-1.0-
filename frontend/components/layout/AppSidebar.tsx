@@ -7,14 +7,13 @@ import {
   User,
   ShieldCheck,
   ArrowLeftRight,
-  Settings,
   LogOut,
   Globe,
   ChevronDown,
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
 import { useTranslation } from "@/hooks/useTranslation";
-import { getNavigationForRole } from "@/config/navigation";
+import { getNavigationForRole, isNavItemActive } from "@/config/navigation";
 import { UserRole } from "@/types";
 import authService from "@/services/auth";
 import RoleSwitchModal from "./RoleSwitchModal";
@@ -112,9 +111,7 @@ export default function AppSidebar() {
 
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = item.exact
-                ? pathname === item.href
-                : pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
+              const isActive = isNavItemActive(item, pathname);
 
               const label = t(item.labelKey);
 
@@ -142,28 +139,6 @@ export default function AppSidebar() {
                 </Link>
               );
             })}
-
-            {/* Settings Link */}
-            <div className="pt-3 mt-3 border-t border-gray-100">
-              <Link
-                id="sidebar-nav-settings"
-                href="/dashboard/settings"
-                className={`
-                  flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition cursor-pointer
-                  ${
-                    pathname.startsWith("/dashboard/settings")
-                      ? "bg-[#E4F0DD] font-bold text-[#174D25] shadow-2xs"
-                      : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                  }
-                `}
-              >
-                <Settings
-                  size={19}
-                  className={pathname.startsWith("/dashboard/settings") ? "text-[#24833A]" : "text-gray-500"}
-                />
-                <span className="flex-1 truncate">{t("nav.settings") || "Settings"}</span>
-              </Link>
-            </div>
           </nav>
         </div>
 

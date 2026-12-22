@@ -1,37 +1,37 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, Suspense } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Landmark,
-  ArrowLeft,
   Search,
   X,
-  Sparkles,
-  Info,
-  Building,
-  CheckCircle2,
-  Clock,
   RotateCcw,
   AlertCircle,
-  HelpCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { GovernmentScheme, SchemeFilterType } from "@/types/government-scheme";
-import { governmentSchemesService, VERIFIED_GOVERNMENT_SCHEMES } from "@/services/government-schemes";
+import {
+  governmentSchemesService,
+  VERIFIED_GOVERNMENT_SCHEMES,
+} from "@/services/government-schemes";
 import { useTranslation } from "@/hooks/useTranslation";
 import SchemeCard from "@/components/schemes/SchemeCard";
 import SchemeDetailView from "@/components/schemes/SchemeDetailView";
-import BackButton from "@/components/ui/BackButton";
 import { useAuthStore } from "@/store/auth-store";
 import { UserRole } from "@/types";
 import GovtSchemesHub from "@/components/government/GovtSchemesHub";
+import { useDirectoryPersistence } from "@/hooks/useDirectoryPersistence";
 
 function SchemesContent() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const selectedRole = useAuthStore((state) => state.selectedRole);
-  const activeRole = ((user?.role || selectedRole || "farmer").toLowerCase() as UserRole);
+  const activeRole = (
+    user?.role ||
+    selectedRole ||
+    "farmer"
+  ).toLowerCase() as UserRole;
 
   useEffect(() => {
     if (activeRole === "student") {
@@ -56,15 +56,27 @@ function FarmerSchemesContent() {
   const router = useRouter();
   const schemeIdParam = searchParams.get("id");
 
-  const [schemes, setSchemes] = useState<GovernmentScheme[]>(VERIFIED_GOVERNMENT_SCHEMES);
+  const [schemes, setSchemes] = useState<GovernmentScheme[]>(
+    VERIFIED_GOVERNMENT_SCHEMES
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<SchemeFilterType>("all");
-  const [selectedScheme, setSelectedScheme] = useState<GovernmentScheme | null>(null);
+  const [selectedScheme, setSelectedScheme] =
+    useState<GovernmentScheme | null>(null);
 
-  // Fetch schemes from verified service
+  useDirectoryPersistence(
+    "/dashboard/schemes",
+    { searchQuery, activeFilter },
+    (saved) => {
+      if (typeof saved.searchQuery === "string") setSearchQuery(saved.searchQuery);
+      if (saved.activeFilter) setActiveFilter(saved.activeFilter);
+    },
+    !isLoading && !selectedScheme
+  );
+
   const loadSchemes = React.useCallback(async () => {
     try {
       setIsLoading(true);
@@ -74,7 +86,7 @@ function FarmerSchemesContent() {
         search: searchQuery,
       });
       setSchemes(data);
-    } catch (err) {
+    } catch {
       setError(
         t("schemes.errorTitle") ||
           "Government scheme information is temporarily unavailable."
@@ -88,8 +100,6 @@ function FarmerSchemesContent() {
     loadSchemes();
   }, [loadSchemes]);
 
-
-  // Handle URL query parameter `?id=...` for direct or shared links
   useEffect(() => {
     if (schemeIdParam) {
       governmentSchemesService.getSchemeById(schemeIdParam).then((found) => {
@@ -117,28 +127,31 @@ function FarmerSchemesContent() {
     setActiveFilter("all");
   };
 
-  // Filter chips configuration matching Figma
-  const FILTER_CHIPS: { id: SchemeFilterType; labelKey: string; fallback: string }[] = [
+  const FILTER_CHIPS: {
+    id: SchemeFilterType;
+    labelKey: string;
+    fallback: string;
+  }[] = [
     { id: "all", labelKey: "schemes.filterAll", fallback: "All" },
     { id: "active", labelKey: "schemes.filterActive", fallback: "Active" },
-    { id: "upcoming", labelKey: "schemes.filterUpcoming", fallback: "Upcoming" },
+    { id: "closed", labelKey: "schemes.filterClosed", fallback: "Closed" },
+    {
+      id: "unverified",
+      labelKey: "schemes.filterUnverified",
+      fallback: "Unverified",
+    },
+    { id: "state", labelKey: "schemes.filterState", fallback: "Telangana / State" },
     { id: "central", labelKey: "schemes.filterCentral", fallback: "Central" },
-    { id: "state", labelKey: "schemes.filterState", fallback: "State" },
   ];
 
-  // If a scheme is selected, render Screen 2: Government Scheme Detail
   if (selectedScheme) {
     return (
-      <SchemeDetailView
-        scheme={selectedScheme}
-        onBack={handleBackToList}
-      />
+      <SchemeDetailView scheme={selectedScheme} onBack={handleBackToList} />
     );
   }
 
-  // Otherwise, render Screen 1: Government Schemes List
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-20">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 pb-32 md:pb-24">
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-2xl bg-white p-5 border border-gray-200 shadow-2xs">
         <div className="flex items-center gap-3.5">
@@ -146,31 +159,35 @@ function FarmerSchemesContent() {
             <Landmark size={26} strokeWidth={2.4} />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
                 {t("schemes.title") || "Government Schemes"}
               </h1>
               <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-[#174D25] border border-emerald-200">
-                Verified Discovery
+                {t("schemes.directoryBadge") || "Telangana & Central Directory"}
               </span>
             </div>
             <p className="text-xs text-gray-500 font-medium">
               {t("schemes.subtitle") ||
-                "Discover verified central & state welfare schemes, agricultural subsidies, and investment support"}
+                "Explore verified Telangana & Central welfare schemes, benefits, eligibility, and official portal links"}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Search Input Bar (Figma specification) */}
+      {/* Search Input Bar */}
       <div className="relative w-full">
-        <Search size={18} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+        <Search
+          size={18}
+          className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400"
+        />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder={
-            t("schemes.searchPlaceholder") || "Search schemes by ministry or crop..."
+            t("schemes.searchPlaceholder") ||
+            "Search schemes by name, department or crop..."
           }
           className="h-11 w-full rounded-xl border border-gray-200 bg-white pl-10 pr-10 text-xs sm:text-sm text-gray-900 shadow-2xs placeholder:text-gray-400 focus:outline-none focus:border-[#24833A] focus:ring-2 focus:ring-[#24833A]/20 transition"
           aria-label="Search schemes"
@@ -187,7 +204,7 @@ function FarmerSchemesContent() {
         )}
       </div>
 
-      {/* Filter Chips Bar (Figma: All, Active, Upcoming, Central, State) */}
+      {/* Filter Chips Bar: All, Active, Closed, Unverified, State, Central */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full no-scrollbar">
         {FILTER_CHIPS.map((chip) => {
           const isSelected = activeFilter === chip.id;
@@ -209,31 +226,20 @@ function FarmerSchemesContent() {
         })}
       </div>
 
-      {/* Informational Eligibility Banner (Figma warning/information card) */}
-      <div className="rounded-2xl border border-[#24833A]/25 bg-gradient-to-r from-[#F4F9F2] via-[#EAF4E8] to-[#F4F9F2] p-4.5 shadow-2xs">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#24833A] text-white shadow-2xs">
-            <Sparkles size={18} />
-          </div>
-          <div className="flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-xs sm:text-sm font-extrabold text-[#174D25]">
-                {t("schemes.eligibilityBannerTitle") ||
-                  "3 schemes you may be eligible for."}
-              </h2>
-              <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-[#24833A] border border-[#24833A]/20">
-                Profile Match
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-gray-700 font-medium">
-              {t("schemes.eligibilityBannerSubtitle") ||
-                "Complete profiles to get automatic alerts."}
-            </p>
-            <p className="mt-1 text-[11px] text-gray-500 italic">
-              {t("schemes.informationalNotice") ||
-                "Informational helper based on profile criteria; not an official government determination."}
-            </p>
-          </div>
+      {/* Neutral Discovery Notice (No Fake Eligibility Confirmation) */}
+      <div className="rounded-2xl border border-[#24833A]/20 bg-[#F4F9F2] p-4 shadow-2xs flex items-start gap-3">
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#E4F0DD] text-[#24833A]">
+          <ShieldCheck size={17} />
+        </div>
+        <div className="text-xs text-gray-700 leading-relaxed">
+          <p className="font-bold text-[#174D25]">
+            {t("schemes.discoveryNoticeTitle") ||
+              "Verified Government Scheme Reference"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-gray-600">
+            {t("schemes.officialDisclaimer") ||
+              "RaituSevak360 provides scheme information for discovery only; official eligibility verification and applications take place exclusively on official government websites."}
+          </p>
         </div>
       </div>
 
@@ -242,7 +248,8 @@ function FarmerSchemesContent() {
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#24833A] border-t-transparent" />
           <p className="mt-3 text-xs font-semibold text-gray-500">
-            {t("schemes.loadingSchemes") || "Loading verified government schemes..."}
+            {t("schemes.loadingSchemes") ||
+              "Loading government scheme information..."}
           </p>
         </div>
       )}
@@ -290,12 +297,13 @@ function FarmerSchemesContent() {
         </div>
       )}
 
-      {/* Schemes Grid / List */}
+      {/* Schemes Grid */}
       {!isLoading && !error && schemes.length > 0 && (
         <div className="flex flex-col gap-4">
           <div className="flex items-center justify-between text-xs text-gray-500 px-1">
             <span>
-              Showing <strong>{schemes.length}</strong> verified government schemes
+              {t("schemes.showingCount", { count: schemes.length }) ||
+                `Showing ${schemes.length} government schemes`}
             </span>
             {searchQuery && (
               <button
@@ -303,7 +311,7 @@ function FarmerSchemesContent() {
                 onClick={clearFilters}
                 className="font-bold text-[#24833A] hover:underline cursor-pointer"
               >
-                Reset
+                {t("schemes.clearSearch") || "Reset"}
               </button>
             )}
           </div>
