@@ -45,7 +45,18 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install AI-ML Dependencies
+      - name: Install AI-ML Dependencies (CPU-only PyTorch)
         run: |
+          echo "=== Disk space before AI-ML dependency install ==="
+          df -h
           cd ai-ml
-          pip install -r requirements.txt
+          python -m pip install --no-cache-dir --upgrade pip
+          pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch>=2.2.0"
+          TORCH_CPU_VERSION=$(python -c "import torch; print(torch.__version__)")
+          echo "Installed CPU PyTorch version: ${TORCH_CPU_VERSION}"
+          echo "torch==${TORCH_CPU_VERSION}" > /tmp/torch-cpu-constraint.txt
+          pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -c /tmp/torch-cpu-constraint.txt -r requirements.txt
+          rm -f /tmp/torch-cpu-constraint.txt
+          python -c "import importlib.metadata as m, torch; nvidia = [d.metadata['Name'] for d in m.distributions() if (d.metadata.get('Name') or '').startswith('nvidia-')]; assert not nvidia, f'Unexpected CUDA packages: {nvidia}'; assert not torch.cuda.is_available(), 'CUDA unexpectedly available'; print('Verified CPU-only PyTorch:', torch.__version__)"
+          echo "=== Disk space after AI-ML dependency install ==="
+          df -h
